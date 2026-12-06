@@ -5,7 +5,7 @@ working NPC employees, and **Posterity Kingdoms**, a stripped-down way to mark w
 whose so those NPCs can be told apart. Neither plugin requires the other, but together a new
 kingdom comes with two free NPCs to put to work.
 
-Needs [Paper](https://papermc.io) **26.2** on **Java 25**. **WorldEdit** is strongly recommended
+Needs [Paper](https://papermc.io) **26.3** on **Java 25**. **WorldEdit** is strongly recommended
 (builders read schematics with it, and NPC starter houses are only created when it's there). No
 economy is needed: NPCs work for food and a home. Vault plus an economy plugin only matters if you
 turn on the optional merchant market.

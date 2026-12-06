@@ -5,7 +5,7 @@ pinned downloads in `versions.env`:
 
 | What | Version | Why |
 |---|---|---|
-| Paper | 26.2 | The server. Players need Minecraft **26.2** to join. Comes with the `spark` profiler built in (`/spark tps`, `/spark profiler`). |
+| Paper | 26.3 | The server. Players need Minecraft **26.3** to join. Comes with the `spark` profiler built in (`/spark tps`, `/spark profiler`). |
 | Posterity NPCs | from this repo | NPC workers |
 | Posterity Kingdoms | from this repo | Kingdoms and NPC ownership |
 | WorldEdit | 7.4.6 | Builders read schematics with it; NPC starter houses need it |
@@ -76,7 +76,7 @@ server/build-server.sh --mode test --dir ~/posterity-test
 ```
 
 Start it with `start.bat` (Windows), `start.command` (macOS) or `start.sh` (Linux). The first time,
-it asks you to accept the EULA. Then connect Minecraft 26.2 to `localhost`. Type `stop` in the
+it asks you to accept the EULA. Then connect Minecraft 26.3 to `localhost`. Type `stop` in the
 server window to shut it down safely.
 
 ### Test checklist

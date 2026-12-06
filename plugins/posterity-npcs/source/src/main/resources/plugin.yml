@@ -1,7 +1,7 @@
 name: ArcEmployees
 version: '${project.version}'
 main: site.remotearc.employees.ArcEmployees
-api-version: '26.2'
+api-version: '26.3'
 authors: [ArcEmployees]
 description: Hire your world's villagers as NPC employees who farm, chop, mine, quarry, build schematics, smelt and ranch.
 softdepend: [Vault, VirtualChests, Essentials, WorldEdit, CoreProtect, ArcEstate, ArcShop, BlueMap]

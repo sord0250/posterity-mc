@@ -1,7 +1,7 @@
 name: PosterityKingdoms
 version: '${project.version}'
 main: site.remotearc.kingdom.PosterityKingdoms
-api-version: '26.2'
+api-version: '26.3'
 authors: [Posterity]
 description: Place a Kingdom Core (bedrock) to found your kingdom, so NPCs can be told apart by whose kingdom they belong to.
 softdepend: [Vault, ArcEmployees]

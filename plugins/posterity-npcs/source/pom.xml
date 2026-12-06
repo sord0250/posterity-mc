@@ -11,7 +11,7 @@
   <name>ArcEmployees</name>
 
   <properties>
-    <!-- Paper 26.2's API jar is Java 25 bytecode, and the server bundles
+    <!-- Paper 26.3's API jar is Java 25 bytecode, and the server bundles
          ASM 9.9.1, which reads Java 25 class files. -->
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -33,11 +33,11 @@
   </repositories>
 
   <dependencies>
-    <!-- Paper 26.2 (build 129). -->
+    <!-- Paper 26.3 (build 273). -->
     <dependency>
       <groupId>io.papermc.paper</groupId>
       <artifactId>paper-api</artifactId>
-      <version>26.2.build.129-stable</version>
+      <version>26.3.build.273-stable</version>
       <scope>provided</scope>
     </dependency>
     <dependency>

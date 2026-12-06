@@ -18,7 +18,7 @@ now.) Each employee is a vanilla **Mannequin**: a player-shaped entity with a re
 label. Mannequins have no AI of their own, so ArcEmployees moves them itself. Everyone works at the
 speed of a survival player with the same tool.
 
-- Server: Paper 26.2 (Java 25).
+- Server: Paper 26.3 (Java 25).
 - Optional: **Vault** and an economy (EssentialsX) for selling to merchants (the market is off by
   default: `market.enabled`), **VirtualChests** (deliveries and storage), **WorldEdit** (selecting areas, reading
   schematics), **ArcShop** (merchant prices), **EssentialsX** (mail to offline owners),
