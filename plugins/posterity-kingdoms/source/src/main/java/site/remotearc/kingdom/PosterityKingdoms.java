@@ -53,7 +53,7 @@ public final class PosterityKingdoms extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (kingdoms != null) kingdoms.save();
+        if (kingdoms != null) kingdoms.saveNow();
         instance = null;
     }
 

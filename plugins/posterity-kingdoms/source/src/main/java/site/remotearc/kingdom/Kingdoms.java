@@ -69,20 +69,42 @@ public final class Kingdoms {
 
     /** Snapshots the kingdoms (cheap: no backpacks or entities here) on the caller's thread, then writes the file off it. */
     void save() {
-        YamlConfiguration y = new YamlConfiguration();
-        y.options().setHeader(java.util.List.of("Kingdoms: who founded one, where its Core is, and who else rules it.",
-                "The plugin rewrites this file while it runs."));
-        for (Kingdom k : byId.values()) k.save(y.createSection(k.id));
-        String yaml = y.saveToString();
+        String yaml = snapshot();
+        long seq = ++snapshots;
         if (writing) {
             pendingResave = true;
             return;
         }
         writing = true;
-        org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> writeToDisk(yaml));
+        org.bukkit.Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> writeToDisk(yaml, seq));
     }
 
-    private void writeToDisk(String yaml) {
+    /**
+     * Writes the file on the caller's thread. For shutdown: a disabled plugin
+     * can't schedule tasks, so save() would fail there and lose the last changes.
+     */
+    void saveNow() {
+        pendingResave = false;
+        String yaml = snapshot();
+        write(yaml, ++snapshots);
+    }
+
+    private String snapshot() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.options().setHeader(java.util.List.of("Kingdoms: who founded one, where its Core is, and who else rules it.",
+                "The plugin rewrites this file while it runs."));
+        for (Kingdom k : byId.values()) k.save(y.createSection(k.id));
+        return y.saveToString();
+    }
+
+    /** Snapshots taken (main thread), and the newest one written: an older one never overwrites a newer one. */
+    private long snapshots;
+    private long written;
+
+    /** One writer at a time, so a shutdown save can't race an async write still in flight. */
+    private synchronized void write(String yaml, long seq) {
+        if (seq <= written) return;
+        written = seq;
         try {
             plugin.getDataFolder().mkdirs();
             java.nio.file.Path tmp = file.toPath().resolveSibling("kingdoms.yml.tmp");
@@ -90,9 +112,15 @@ public final class Kingdoms {
             java.nio.file.Files.move(tmp, file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "Could not save kingdoms.yml", ex);
+        }
+    }
+
+    private void writeToDisk(String yaml, long seq) {
+        try {
+            write(yaml, seq);
         } finally {
             writing = false;
-            if (pendingResave) {
+            if (pendingResave && plugin.isEnabled()) {
                 pendingResave = false;
                 org.bukkit.Bukkit.getScheduler().runTask(plugin, this::save);
             }
