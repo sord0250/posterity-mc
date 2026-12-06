@@ -44,7 +44,14 @@ public final class MapCommand implements TabExecutor {
         }
         Location l = p.getLocation();
         String to;
-        if (sub.equals("planner") || sub.equals("plan") || sub.equals("edit")) {
+        boolean blueMap;
+        try {
+            blueMap = plugin.getServer().getPluginManager().isPluginEnabled("BlueMap");
+        } catch (NoClassDefFoundError ignored) {
+            blueMap = false;
+        }
+        // Without BlueMap there's no map to land on, so /map opens the planner.
+        if (sub.equals("planner") || sub.equals("plan") || sub.equals("edit") || !blueMap) {
             // The planner, here: its own page under arc/.
             String link = web.loginLink(p.getUniqueId(), "planner:" + l.getWorld().getName() + ":" + l.getBlockX() + ":" + l.getBlockY() + ":" + l.getBlockZ());
             send(p, link, "Open the planner here");
@@ -52,9 +59,9 @@ public final class MapCommand implements TabExecutor {
         }
         String map = l.getWorld().getName();
         try {
-            if (plugin.getServer().getPluginManager().isPluginEnabled("BlueMap")) map = BlueMapHook.mapIdOrWorld(l.getWorld());
+            map = BlueMapHook.mapIdOrWorld(l.getWorld());
         } catch (NoClassDefFoundError ignored) {
-            // no BlueMap
+            // BlueMap's API isn't there after all: fall back to the world's name
         }
         to = map + ":" + l.getBlockX() + ":" + l.getBlockY() + ":" + l.getBlockZ() + ":120:0:0.9:0:0:perspective";
         send(p, web.loginLink(p.getUniqueId(), to), "Open the map here");

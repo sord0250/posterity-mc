@@ -298,8 +298,8 @@ final class EmployeesCommand implements TabExecutor {
                         e.worksAway = m.equals("work");
                         mgr().markDirty();
                         Msg.send(s, e.worksAway
-                                ? "<yellow>" + e.name + " keeps working while nobody's on the server, and is paid every day."
-                                : "<green>" + e.name + " rests while nobody's on the server, and isn't paid for days nobody comes on.");
+                                ? "<yellow>" + e.name + " keeps working while nobody's on the server, and keeps eating while it does."
+                                : "<green>" + e.name + " rests while nobody's on the server, and doesn't eat while it rests.");
                     }
                     case "trades" -> {
                         if (e.job != JobType.TRADER) {
@@ -551,7 +551,7 @@ final class EmployeesCommand implements TabExecutor {
 
     private void help(CommandSender s, String label) {
         String c = "<white>/" + label;
-        Msg.send(s, "<gold>Employees</gold> <gray>work for you and are paid from your balance.");
+        Msg.send(s, "<gold>Employees</gold> <gray>work for you in return for food from their pantry and a home.");
         s.sendMessage(Msg.parse(c + "</white> <gray>- open your employees menu"));
         s.sendMessage(Msg.parse(c + " hire \\<job> [name]</white> <gray>- hire the villager you're looking at (or shift-right-click one)"
                 + (plugin.settings().villagersOnly ? "" : "; with no villager, someone where you stand") + " (" + EmployeeManager.jobKeyList() + ")"));

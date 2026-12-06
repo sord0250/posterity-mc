@@ -2,11 +2,14 @@
 
 currency-symbol: "$"
 
-# How many employees one player may have (admins are not limited).
-max-employees-per-player: 6
+# How many employees one player may have (admins are not limited). A new
+# kingdom's founder gets two free settlers (villager-hiring.kingdom-settlers),
+# which fill exactly these two places.
+max-employees-per-player: 2
 
 # How many employees one kingdom (PosterityKingdoms) may have in total, counting everyone
-# in it, not just the one hiring (admins are not limited).
+# in it, not just the one hiring (admins are not limited). Players share kingdoms
+# (/kingdom addruler), so three players at 2 each fill a kingdom's 6.
 max-employees-per-kingdom: 6
 
 # Personalities. Every employee gets one random trait when hired (the owner
@@ -306,8 +309,10 @@ jobs:
 
 # Selling: merchants (NPCs placed with /employees market place) buy items
 # from players, and from employees set to sell (/employees sell).
+# Off by default: merchants pay in money, which needs Vault and an economy
+# plugin (EssentialsX, for one). Employees don't need money: they eat.
 market:
-  enabled: true
+  enabled: false
   # Merchants pay this fraction of ArcShop's buy price (plugins/ArcShop/catalog.yml),
   # so buying to resell never pays. Changing a price in ArcShop changes this too.
   sell-ratio: 0.25
@@ -460,15 +465,19 @@ virtual-chests:
 names: [Ada, Arlo, Bea, Bram, Cleo, Dex, Edie, Fern, Gus, Hazel, Ivo, Juno, Kit, Lou, Mabel,
         Ned, Opal, Pip, Quill, Rosa, Sid, Tess, Ugo, Vera, Wren, Xavi, Yara, Zed]
 
-# The web map and 3D build planner. Off by default: turning it on needs your
-# own domain (or subdomain/path) reverse-proxied to bind:port, with BlueMap's
-# map alongside it at public-url (signed in from the game with /map); the
-# planner (this plugin) listens on bind:port and your proxy puts it at
-# public-url + "arc/". public-url below is only an example of the shape to
-# use (a subdomain or a path on a site you already run) - put in your own,
-# e.g. "https://spencerord.me/mc/".
+# This plugin's own small web server. It serves:
+#   - the upload page, where players drop schematic files from their computer
+#     for their builders (/employees blueprints upload, /employees homes upload);
+#   - the 3D build planner (/map, or /map planner);
+#   - sign-in for a BlueMap web map, only if BlueMap is installed (optional).
+# public-url is the address players' browsers use to reach it. Reached directly
+# (no nginx), that's http://<your server's address>:<port>/ - e.g.
+# "http://posterity.eastus.cloudapp.azure.com:8101/" - and the port has to be
+# open in the firewall. Behind a reverse proxy (see deploy/map-nginx.conf) set
+# bind to 127.0.0.1 and public-url to the proxied https address instead.
+# The default works for a server on your own computer.
 web:
-  enabled: false
-  public-url: "https://spencerord.me/mc/"
-  bind: 127.0.0.1
+  enabled: true
+  public-url: "http://localhost:8101/"
+  bind: 0.0.0.0
   port: 8101

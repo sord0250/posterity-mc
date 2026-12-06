@@ -98,10 +98,10 @@ public final class WebServer {
 
     public void start() {
         var c = plugin.getConfig();
-        if (!c.getBoolean("web.enabled", false)) return;
-        publicUrl = c.getString("web.public-url", "https://spencerord.me/mc/");
+        if (!c.getBoolean("web.enabled", true)) return;
+        publicUrl = c.getString("web.public-url", "http://localhost:8101/");
         if (!publicUrl.endsWith("/")) publicUrl += "/";
-        String bind = c.getString("web.bind", "127.0.0.1");
+        String bind = c.getString("web.bind", "0.0.0.0");
         int port = c.getInt("web.port", 8101);
         try {
             server = HttpServer.create(new InetSocketAddress(bind, port), 0);

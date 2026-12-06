@@ -156,7 +156,7 @@ public final class Settings {
 
     public Settings(FileConfiguration c, Logger log) {
         currency = c.getString("currency-symbol", "$");
-        maxPerPlayer = Math.max(0, c.getInt("max-employees-per-player", 6));
+        maxPerPlayer = Math.max(0, c.getInt("max-employees-per-player", 2));
         maxPerKingdom = Math.max(0, c.getInt("max-employees-per-kingdom", 6));
         keepLoaded = c.getBoolean("keep-work-sites-loaded", true);
         maxAreaSize = clamp(c.getInt("max-area-size", 48), 3, 128);
@@ -274,7 +274,7 @@ public final class Settings {
         minerRoamDistance = Math.max(16, Math.min(4096, c.getInt("jobs.miner.roam-distance", 256)));
         lumberSpacing = clamp(c.getInt("jobs.lumberjack.spacing", 3), 2, 16);
         lumberRowSpacing = clamp(c.getInt("jobs.lumberjack.row-spacing", 5), 2, 16);
-        marketEnabled = c.getBoolean("market.enabled", true);
+        marketEnabled = c.getBoolean("market.enabled", false);
         marketRatio = Math.max(0, Math.min(1, c.getDouble("market.sell-ratio", 0.25)));
         marketDemand = Math.max(1, c.getDouble("market.demand", 256));
         marketRecoveryHours = Math.max(0.1, c.getDouble("market.demand-recovery-hours", 24));

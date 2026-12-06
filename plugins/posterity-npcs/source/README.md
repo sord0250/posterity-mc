@@ -19,7 +19,8 @@ label. Mannequins have no AI of their own, so ArcEmployees moves them itself. Ev
 speed of a survival player with the same tool.
 
 - Server: Paper 26.2 (Java 25).
-- Optional: **Vault** and an economy (EssentialsX) for selling to merchants, **VirtualChests** (deliveries and storage), **WorldEdit** (selecting areas, reading
+- Optional: **Vault** and an economy (EssentialsX) for selling to merchants (the market is off by
+  default: `market.enabled`), **VirtualChests** (deliveries and storage), **WorldEdit** (selecting areas, reading
   schematics), **ArcShop** (merchant prices), **EssentialsX** (mail to offline owners),
   **CoreProtect** (logs employees' block changes).
 
@@ -921,10 +922,11 @@ or one of your employees' names.
 ## The web map and build planner: /map
 BlueMap's 3D map of the world, at `web.public-url` (e.g. **https://your-domain.example/map/**), with a 3D planner for your builders.
 
-**Without nginx:** the plugin's web server can also be reached directly: set `web.bind: 0.0.0.0`,
-open `web.port` (8101) on the host, and set `web.public-url` to `http://<your address>:8101/`.
-The upload page then works on that port. The map and 3D planner are built to sit next to
-BlueMap behind nginx (`deploy/map-nginx.conf`), so set that up for them.
+**Without nginx (the default):** the web server is on (`web.enabled: true`), listens on
+`0.0.0.0:8101`, and `web.public-url` is `http://localhost:8101/`, which works on your own computer.
+On a real server, set `web.public-url` to `http://<your address>:8101/` and open TCP port 8101. The
+upload page and the 3D planner then work on that port. Without BlueMap installed, `/map` opens the
+planner. For BlueMap's web map next to it, set up nginx (`deploy/map-nginx.conf`, below).
 
 - **Signing in:** type `/map` in the game and click the link (it works once, for 10 minutes, and signs that
   browser in for 30 days). `/map planner` opens the planner where you stand; `/map logout` signs you out of
@@ -945,7 +947,7 @@ BlueMap behind nginx (`deploy/map-nginx.conf`), so set that up for them.
 - **Upgrades** tab: ideas left in `web/suggestions/*.json` (a list of `{id, title, why, kind: build|task|ok,
   world, edits: {"x,y,z": "block[state]"}, commands: [...], for: player}`), each one previewed in amber and
   added to your changes with a click. Claude writes these when you ask it to look at a build.
-- **Setup:** the planner listens on `web.bind`:`web.port` (127.0.0.1:8101); nginx puts BlueMap (127.0.0.1:8100,
+- **Setup with nginx and BlueMap:** set `web.bind: 127.0.0.1` so the planner (port 8101) is only reached through nginx; nginx puts BlueMap (127.0.0.1:8100,
   `ip: "127.0.0.1"` in BlueMap's webserver.conf) at /map/ and the planner at /map/arc/, letting a request through
   to BlueMap only with a planner session. To set it up, copy `deploy/map-nginx.conf` to
   `/etc/nginx/snippets/arc-map.conf`, add `include /etc/nginx/snippets/arc-map.conf;` inside your site's
@@ -1009,7 +1011,8 @@ existing file automatically on startup. The main knobs:
 
 | Setting | Default | |
 |---|---|---|
-| `max-employees-per-player` | 6 | Admins aren't limited |
+| `max-employees-per-player` | 2 | Admins aren't limited. A kingdom founder's 2 free settlers fill it |
+| `max-employees-per-kingdom` | 6 | Everyone in a kingdom together; admins aren't limited |
 | `villager-hiring.villagers-only`, `natural-only`, `release-on-fire` | true, true, true | See [Hiring villagers](#hiring-villagers) |
 | `villager-hiring.replenish.enabled`, `delay-minutes`, `radius`, `max-villagers-nearby` | true, 20, 48, 30 | Baby villagers replacing hired ones |
 | `keep-work-sites-loaded` | true | Chunk tickets on work areas |
@@ -1029,6 +1032,7 @@ existing file automatically on startup. The main knobs:
 | `jobs.smelter.smelts`, `fuels` | raw ores and food, coal... | |
 | `jobs.rancher.herd-size`, `animals` | 10, farm animals | |
 | `jobs.guard.ignore` | endermen, piglins... | |
+| `market.enabled` | false | Merchants need Vault and an economy plugin |
 | `market.sell-ratio`, `demand`, `demand-recovery-hours`, `max-income-per-day`, `sell-anywhere`, `merchants-only` | 0.25, 256, 24, 300, false, true | |
 | `market.over-limit-rate` | 0.25 | Players past the limit get this share |
 | `jobs.builder.repair-check-seconds` | 60 | How often repair mode looks a build over |
@@ -1041,6 +1045,7 @@ existing file automatically on startup. The main knobs:
 | `virtual-chests.delivery-interval-seconds`, `overflow-chests`, `group-size`, `groups` | 30, 10, 50, 100-600 | Moving a group (or Sort into groups) repoints storage, overflow, supplies, courier routes and /sort's virtual chests |
 | `blueprints.downloads-enabled`, `max-download-mb` | true, 50 | The size limit covers uploads too |
 | `blueprints.upload-url` | `""` | Empty: the plugin's own upload page (needs `web.enabled`); a URL: an outside page reading `plugins/ArcEmployees/uploads` |
+| `web.enabled`, `public-url`, `bind`, `port` | true, `http://localhost:8101/`, 0.0.0.0, 8101 | The upload page and planner; set `public-url` to the address players' browsers use |
 
 Data files next to it: `employees.yml` (employees, written atomically), `boards.yml`, `links.yml`,
 `market.yml` (merchants and sales history), `chests.yml` (moved chest groups), `avatars.yml`,
