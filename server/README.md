@@ -51,9 +51,43 @@ player and 6 per kingdom.
    op <your name>
    ```
 
-**Updating:** `git pull` in `posterity-mc`, then run the same `install-azure.sh` command again. It
-rebuilds the plugins, updates Paper and the other plugins to what `versions.env` says, and
-restarts. The world and every config file are kept.
+## Automatic updates
+
+The server follows the `main` branch on GitHub. Push a change to `main` and, within 5 minutes:
+
+1. the server pulls it and **builds the plugins while it keeps running**. If the build fails, it
+   keeps running the previous version and skips that commit until you push a fix. GitHub shows
+   the same failure as a red ❌ on the commit (the *Build plugins* check);
+2. if **anyone is online**, it posts once in chat that an update is ready and waits. The update
+   goes in at the first check after everyone has logged off;
+3. it **stops the server** (saving the world), puts in the new plugin jars (and any new Paper,
+   WorldEdit, Voice Chat or Chunky versions from `versions.env`), and **starts it again**. That's
+   about 20 seconds of downtime.
+
+Pushes that only change other files (READMEs and the like) are pulled without a restart. If the VM
+was shut down, it checks 2 minutes after it boots.
+
+```bash
+journalctl -u minecraft-update -n 30
+```
+
+shows what it did, and this installs a waiting update now, warning players first and restarting
+60 seconds later:
+
+```bash
+sudo /opt/minecraft/auto-update.sh --now
+```
+
+Worth knowing:
+
+- **Config files aren't overwritten.** If you change a default in a plugin's `config.yml` in the
+  repo, that only applies to new installs. For the live server, edit
+  `/opt/minecraft/server/plugins/<plugin>/config.yml` (then restart, or `/employees reload` for
+  the NPC plugin).
+- **Changes to `install-azure.sh` itself** (systemd units, backups) need the installer to be run
+  again. So does a different `--heap` or `--address`. Re-running it updates and restarts right away.
+- Only `main` deploys, so work on another branch and merge when it's ready. To follow a different
+  branch, re-run the installer with `--branch <name>`.
 
 **Memory:** the Java heap is 2560M, which suits the 4 GiB VM. After resizing the VM for an event,
 re-run the installer with `--heap 6G` (8 GiB VM) or `--heap 12G` (16 GiB VM), and run it with

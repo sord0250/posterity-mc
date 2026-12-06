@@ -1,0 +1,31 @@
+# Builds both plugins on every push, so a change that doesn't compile shows a
+# red X on GitHub. (The server won't install a commit that doesn't build
+# either; it keeps running the last good one. See server/auto-update.sh.)
+name: Build plugins
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Posterity NPCs
+        run: mvn -B -q package
+        working-directory: plugins/posterity-npcs/source
+      - name: Posterity Kingdoms
+        run: mvn -B -q package
+        working-directory: plugins/posterity-kingdoms/source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-jars
+          path: |
+            plugins/posterity-npcs/source/target/ArcEmployees-*.jar
+            plugins/posterity-kingdoms/source/target/PosterityKingdoms-*.jar

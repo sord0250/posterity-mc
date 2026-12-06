@@ -12,21 +12,28 @@
 #   - adds a systemd service (minecraft.service) that starts it at boot, inside
 #     tmux so you can reach the console: sudo -u minecraft tmux attach -t minecraft
 #     (leave the console again with Ctrl+B then D, not Ctrl+C);
-#   - adds a nightly world backup to /opt/minecraft/backups (keeps 7 days).
+#   - adds a nightly world backup to /opt/minecraft/backups (keeps 7 days);
+#   - keeps the server up to date with GitHub: every 5 minutes it checks the
+#     branch it follows (main), and when the plugins change it builds them and
+#     restarts the server once nobody is online (see auto-update.sh).
 #
-# Running it again updates Paper and the plugins from the repo and restarts the
-# server; the world and all settings are kept.
+# The server runs what's on GitHub, not what's in the folder you run this from:
+# push your changes first. Running it again rebuilds and restarts right away;
+# the world and all settings are kept.
 #
 # Options: --address HOST (required)  --heap SIZE (default 2560M)  --accept-eula
+#          --branch NAME (default main)  --repo-url URL (default: this clone's origin)
 set -euo pipefail
 
-ADDRESS="" HEAP="2560M" ACCEPT_EULA=0
+ADDRESS="" HEAP="2560M" ACCEPT_EULA=0 BRANCH="main" REPO_URL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --address) ADDRESS="$2"; shift 2 ;;
     --heap) HEAP="$2"; shift 2 ;;
     --accept-eula) ACCEPT_EULA=1; shift ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    --branch) BRANCH="$2"; shift 2 ;;
+    --repo-url) REPO_URL="$2"; shift 2 ;;
+    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -34,14 +41,16 @@ die() { echo "error: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run it with sudo"
 [ -n "$ADDRESS" ] || die "--address is required: the DNS name or IP players connect to"
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+[ -n "$REPO_URL" ] || REPO_URL="$(git -C "$HERE" remote get-url origin 2>/dev/null || echo https://github.com/sord0250/posterity-mc.git)"
 BASE=/opt/minecraft
 SERVER="$BASE/server"
+REPO="$BASE/repo"
 
-echo "==> Installing Java 25, Maven, tmux, unzip"
+echo "==> Installing Java 25, Maven, git, tmux, unzip"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q openjdk-25-jdk-headless maven tmux unzip curl
+apt-get install -y -q openjdk-25-jdk-headless maven git tmux unzip curl
 
 if ! id minecraft >/dev/null 2>&1; then
   echo "==> Creating the minecraft user"
@@ -49,13 +58,29 @@ if ! id minecraft >/dev/null 2>&1; then
 fi
 mkdir -p "$BASE/backups"
 
-# Build from a copy the minecraft user owns, so nothing runs as root but apt.
-echo "==> Copying the repo to $BASE/src"
-rm -rf "$BASE/src"
-mkdir -p "$BASE/src"
-cp -a "$REPO/server" "$REPO/plugins" "$BASE/src/"
-find "$BASE/src" -type d -name target -prune -exec rm -rf {} +
-chown -R minecraft:minecraft "$BASE"
+# The server builds from its own clone, owned by the minecraft user, which
+# auto-update.sh keeps on the newest commit of $BRANCH.
+rm -rf "$BASE/src"   # from older versions of this script
+chown minecraft:minecraft "$BASE" "$BASE/backups"
+mc() { runuser -u minecraft -- env HOME="$BASE" "$@"; }
+if [ -d "$REPO/.git" ]; then
+  echo "==> Updating $REPO to the newest $BRANCH"
+  mc git -C "$REPO" remote set-url origin "$REPO_URL"
+  mc git -C "$REPO" fetch -q origin "$BRANCH"
+  mc git -C "$REPO" checkout -q -B "$BRANCH" "origin/$BRANCH"
+else
+  echo "==> Cloning $REPO_URL ($BRANCH) to $REPO"
+  rm -rf "$REPO"
+  mc git clone -q --branch "$BRANCH" "$REPO_URL" "$REPO"
+fi
+
+cat > "$BASE/posterity.conf" <<CONF
+# Read by auto-update.sh. Change these by re-running install-azure.sh.
+ADDRESS="$ADDRESS"
+HEAP="$HEAP"
+BRANCH="$BRANCH"
+CONF
+install -m 755 "$REPO/server/auto-update.sh" "$BASE/auto-update.sh"
 
 WAS_RUNNING=0
 if systemctl is-active --quiet minecraft; then
@@ -64,7 +89,7 @@ if systemctl is-active --quiet minecraft; then
   systemctl stop minecraft
 fi
 
-sudo -u minecraft -H "$BASE/src/server/build-server.sh" --mode production --dir "$SERVER" --address "$ADDRESS" --heap "$HEAP"
+mc "$REPO/server/build-server.sh" --mode production --dir "$SERVER" --address "$ADDRESS" --heap "$HEAP"
 
 if ! grep -q "^eula=true" "$SERVER/eula.txt" 2>/dev/null; then
   if [ "$ACCEPT_EULA" = 0 ]; then
@@ -140,8 +165,33 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+cat > /etc/systemd/system/minecraft-update.service <<'UNIT'
+[Unit]
+Description=Update the Posterity server from GitHub
+After=network-online.target minecraft.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/minecraft/auto-update.sh
+TimeoutStartSec=900
+UNIT
+
+cat > /etc/systemd/system/minecraft-update.timer <<'UNIT'
+[Unit]
+Description=Check GitHub for Posterity updates every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+UNIT
+
 systemctl daemon-reload
 systemctl enable --now minecraft-backup.timer
+systemctl enable --now minecraft-update.timer
 systemctl enable minecraft
 systemctl start minecraft
 
@@ -153,6 +203,11 @@ Posterity is running (Paper on Java 25), and starts by itself after a reboot.
   Logs:      sudo tail -f $SERVER/logs/latest.log
   Restart:   sudo systemctl restart minecraft
   Backup:    sudo systemctl start minecraft-backup   (nightly at 04:30 anyway)
+
+Updates: push to $BRANCH on GitHub. Within 5 minutes the server builds it and
+restarts as soon as nobody is online. A commit that doesn't build is skipped.
+  What it did:        journalctl -u minecraft-update
+  Update right now:   sudo /opt/minecraft/auto-update.sh --now   (warns players, 60 s)
 
 First steps in the console:
   whitelist add <player>     (the whitelist is on: add everyone who plays)
