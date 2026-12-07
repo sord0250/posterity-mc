@@ -1,0 +1,291 @@
+# Testing Posterity on your own computer
+
+A walk through every feature on the local creative test server, NPC jobs included. Tick things
+off as you go. Each section says what to set up, what to do, and what you should see.
+
+`/emp` is short for `/employees`. `<name>` means an NPC's name (shown over its head).
+
+---
+
+## 0. Get it running
+
+**The server**
+
+1. Install **Java 25**: [Temurin 25](https://adoptium.net/temurin/releases/?version=25)
+   (on Windows pick the `.msi`, and tick "Set JAVA_HOME" if it asks).
+2. Unzip `posterity-test-server-26.3.zip` anywhere, such as your Desktop.
+3. Open the `posterity-test` folder and start the server:
+   - **Windows:** double-click `start.bat`
+   - **macOS:** double-click `start.command`. If macOS blocks it, right-click > Open.
+   - **Linux:** run `./start.sh` in a terminal
+4. The first time, it asks you to accept Mojang's EULA. Type `y`.
+5. Wait for `Done (…)! For help, type "help"`. Leave this window open: it's the **server console**.
+   Type commands there without the `/`. Type `stop` to shut down safely (don't just close the window).
+
+**The game: which version to open**
+
+The server is **Minecraft 26.3**. Joining needs exactly 26.3.
+
+- **Plain Minecraft (no voice chat):** in the Minecraft Launcher, *Latest release* is 26.3 today.
+  But 26.4 is close (its release candidate is out), and once it's released *Latest release* moves
+  to it and you won't be able to join. So make a fixed one: **Installations > New installation >
+  Version: release 26.3**, and play with that.
+- **With voice chat (needed for section 8):** use **Fabric**.
+  1. Run the [Fabric installer](https://fabricmc.net/use/installer/) and choose Minecraft **26.3**.
+  2. Download **Simple Voice Chat for Fabric 26.3** from
+     [Modrinth](https://modrinth.com/plugin/simple-voice-chat/versions?l=fabric&g=26.3).
+     Fabric API isn't required for it.
+  3. Put the `.jar` in your `.minecraft/mods` folder and start the *fabric-loader-26.3* installation.
+
+  You can test everything except voice chat on plain Minecraft, and then switch to Fabric for section 8.
+
+**Join:** Multiplayer > Direct Connection > `localhost`.
+
+---
+
+## 1. Ops, and why it matters
+
+**Ops ignore the NPC limits and hire for free.** So:
+
+- [ ] In the server console: `op <your name>`. Use this for admin commands.
+- [ ] For everything about **hiring costs and limits** (section 3), run `deop <your name>` first.
+
+Handy console commands (no `/` there):
+
+```
+time set day
+weather clear
+gamerule doDaylightCycle false
+```
+
+The last one freezes the time. NPCs only work from 6:00 to 18:00 on the game clock and sleep at
+night, so freezing it at day keeps them working while you test.
+
+The test server lets you hire villagers from **spawn eggs**, which the real server doesn't. Get
+*Villager Spawn Egg* from the creative inventory. Spawn adults and wait until they're grown.
+
+---
+
+## 2. Kingdoms
+
+- [ ] `/kingdom claim Testland`: the block you stand on becomes the **Core**, and **2 settler villagers**
+      appear next to you.
+- [ ] `/kingdom info`: shows owner, rulers and Core location.
+- [ ] Hold a banner (make a patterned one on a loom), then `/kingdom flag set`, then `/kingdom flag buy`
+      with 3 emeralds in your inventory: you get a copy of the flag.
+- [ ] **Shared kingdom** (needs a second account, such as a friend joining `localhost` on your LAN with
+      your IP instead): `/kingdom addruler <friend>`. They see it in `/kingdom info`, and `/kingdom leave`
+      takes them out again.
+- [ ] Leave `/kingdom delete` for the very end.
+
+---
+
+## 3. Hiring (do this while NOT op)
+
+- [ ] **Settlers are free:** shift-right-click one of the 2 settlers and pick a job. It turns into a
+      player-shaped NPC with a skin, a name, a job label and a status line.
+- [ ] Hire the second settler too.
+- [ ] **A 3rd hire is refused** (2 per player). Spawn a villager, shift-right-click it, pick a job: it says
+      you can employ at most 2.
+- [ ] **Cost:** fire one (`/emp fire <name>`) and hire a spawned villager instead. It asks
+      for the job's tools and **16+ bread** and shows ✓/✗ next to each. Hand them over and it's hired.
+- [ ] **Reserve:** on the offer window, click **Reserve for me**. The villager walks to a bed and waits
+      for you. Nobody else can hire it.
+- [ ] **6 per kingdom:** on the real server that's 3 players at 2 each. Alone, fake it by raising
+      your own limit for a moment: `op` yourself, `/emp config max-employees-per-player 10`, `deop`
+      yourself, and hire until the kingdom has 6. The 7th is refused with "already has 6 NPCs".
+      Then `op` yourself and **set it back**: `/emp config max-employees-per-player 2`.
+
+What each job asks for (plus bread):
+
+| Job | Tools | Job | Tools |
+|---|---|---|---|
+| Lumberjack | iron axe | Builder | iron pickaxe + iron shovel |
+| Farmer | iron hoe | Smelter | furnace |
+| Miner | iron pickaxe | Rancher | 2 leads + shears |
+| Quarry miner | iron pickaxe + iron shovel | Guard | iron sword + shield |
+| Villager trader | book and quill | Courier | bundle |
+
+To try all 10 jobs quickly, **op yourself** (ops hire for free with no limit). Section 5 goes job by job.
+
+---
+
+## 4. Every NPC: the basics
+
+Pick any NPC and check the things all of them share:
+
+- [ ] **Menu:** right-click it. `/emp` lists all of yours; `/emp info <name>` shows details.
+- [ ] **Where its work goes:** by default it keeps everything in its **backpack**. Put a chest
+      down, look at it, and run `/emp storage <name> chest`. It walks its harvest to that chest.
+- [ ] **Food:** look at a chest with bread in it and run `/emp pantry <name> chest`. `/emp pantry <name>`
+      shows how many days of food it has. Empty the pantry and its backpack food: it stops and shows
+      **⚠ Too hungry to work**. Put bread back and it carries on.
+- [ ] **Home:** `/emp house <name>`. Pick *Tiny Cabin*; ghost blocks appear where you stand (Turn 90°,
+      Move here, **Build it here**). Then either build over the ghosts yourself, or
+      `/emp house <name> self on` (put the materials in its supply chest) to have it build its own house
+      on breaks. At 90% done, with the bed and door in, it moves in and the "unhappy: no home" goes away.
+      Or the quick way: place a bed with a door within 8 blocks, look at the bed, `/emp house <name>`.
+- [ ] **Homeless = slower:** before it has a home, its label says *unhappy: no home*.
+- [ ] **Working day:** `time set 13000` (evening): it relaxes. `time set 18000` (night): it walks to its
+      bed and sleeps. `time set 1000`: back to work.
+- [ ] **Personality:** its trait is in its menu (e.g. *Loves to swim*). Every ~8 minutes it drops work for a
+      minute or two to do its thing.
+- [ ] **Work area:** `/emp area <name> show` outlines it in particles. Change it with the WorldEdit wand:
+      `//wand`, left-click and right-click two corners, then `/emp area <name> worldedit`.
+- [ ] **No-work zone:** select a spot with the wand, `/emp zone <name> add`. It leaves that spot alone.
+- [ ] **Pause / resume / move / rename / skin:** `/emp pause <name>`, `/emp resume <name>`,
+      `/emp move <name>` (it and its work area move to where you stand), `/emp rename <name> Bob`,
+      `/emp skin <name> <any player name>`.
+- [ ] **Rests when nobody's online:** log off and back on: while you were away it showed *Resting* and ate
+      nothing. `/emp away <name> work` keeps it working while you're gone (and eating).
+- [ ] **Fire:** `/emp fire <name>`: it turns back into a villager where it stands.
+- [ ] **Hangout spots:** `/emp hangouts add plaza` and follow the prompts to pick the area: NPCs with nothing to do go there.
+
+---
+
+## 5. The 10 jobs
+
+Op yourself to hire them all for free, or test two at a time while not op. For each one: hire it in
+the right spot, give it a storage chest (`/emp storage <name> chest`), and a pantry with bread.
+
+### Lumberjack
+- **Set up:** a grove of grown trees (bone meal saplings), on grass. Hire it in the middle. Its area
+  is 8 blocks around where it was hired.
+- **See:** it fells each tree log by log, clears that tree's leaves, replants the sapling, and brings
+  logs, saplings, apples and sticks to its chest. With open grass and spare saplings it plants new rows.
+- [ ] Trees felled and replanted  - [ ] Logs delivered  - [ ] A log *house* nearby isn't touched
+
+### Farmer
+- **Set up:** a field of farmland with crops (wheat, carrots, potatoes, beetroot), grown with bone meal,
+  plus water. Try sugar cane and a pumpkin or melon stem too.
+- **See:** it harvests only ripe crops and replants them. It cuts sugar cane down to the bottom block.
+- [ ] Ripe crops harvested and replanted  - [ ] Unripe left alone  - [ ] Harvest delivered
+
+### Miner
+- **Set up:** hire it near a cave or ravine with visible ores. Its area is 49 × 49 around where it
+  was hired, from bedrock up.
+- **See:** "Surveying the area for ores…", then it walks or tunnels to ores and mines whole veins. It
+  pillars and bridges with stone and leaves ores touching lava alone.
+- [ ] Ores mined and delivered  - [ ] `/emp filter <name> add diamond_ore` changes what it looks for
+- [ ] `/emp roam <name> on`: once its area is mined out, it moves on (`/emp roam <name> back` calls it back)
+
+### Quarry miner
+- **Set up:** flat ground away from your builds. Its area is a 9 × 9 square around where it was hired.
+- **See:** it digs the square down layer by layer and leaves a spiral staircase along the wall. It plugs
+  water and lava with stone.
+- [ ] Digging layer by layer  - [ ] `/emp filter <name> add cobblestone`: it throws cobblestone away instead of keeping it
+- [ ] `/emp area <name> bedrock`: digs all the way down
+
+### Builder
+- **Set up:** a supply chest full of the materials (in creative, fill a few chests with the blocks the
+  build needs): `/emp supply <name> add chest` while looking at it.
+- **Upload a blueprint:** `/emp blueprints upload` gives a link. Click it (opens
+  `http://localhost:8101/...`), drop a `.schem` file on the page, and it shows up in game. Free
+  schematics are on [Planet Minecraft](https://www.planetminecraft.com/projects/tag/schematic/) or
+  you can save your own (below).
+- **Build it:** `/emp build <name> <blueprint>`. A preview appears; use rotate / flip / move, check
+  `/emp build <name> materials`, then **Start**.
+- [ ] Upload page works  - [ ] It builds bottom-up from the supply chest  - [ ] Missing materials are reported
+- [ ] **Save your own:** select something with the wand, `/emp blueprints save mything`, then give it to the builder
+- [ ] **Plan mode:** `/emp plan <name>`, use `//set stone` etc.: only ghost blocks appear. Then `/emp plan done`
+      and the builder builds it.
+- [ ] **3D planner:** `/map` gives a link that opens the planner in your browser. Place a few blocks,
+      **Send to <builder>**, and it builds them.
+- [ ] `/emp repair <name> on`: break a block of the finished build and it puts it back.
+
+### Smelter / cook
+- **Set up:** 2–3 furnaces (and/or a smoker and blast furnace) within 4 blocks of where it's hired,
+  and a supply chest with raw iron, raw beef and coal.
+- **See:** it loads ores into the blast furnace and meat into the smoker, adds just enough coal, takes the
+  results out and delivers them.
+- [ ] Furnaces loaded and emptied  - [ ] Results in its chest  - [ ] `/emp filter <name> add …` changes what it smelts
+
+### Rancher
+- **Set up:** a fenced pen with a gate and a few cows, sheep and chickens. Hire it inside. Give it a supply
+  chest with wheat and seeds, plus some empty buckets.
+- **See:** it breeds each kind up to the herd size, culls the oldest above it, shears sheep, milks cows into
+  buckets, and collects eggs, wool and meat. It opens and closes the gate behind itself.
+- [ ] Breeding  - [ ] `/emp herd <name> 4`: it culls down to 4  - [ ] Wool, milk and eggs delivered
+- [ ] Name-tagged and baby animals are never touched
+
+### Guard
+One job with two modes: **follows you** (bodyguard) or **stays at its post** (guard). Difficulty is
+*normal*, so monsters spawn at night or in the dark. Mobs ignore you in creative but fight the guard.
+
+- [ ] **Bodyguard:** `/emp follow <name>`. It follows a few blocks behind and catches up if you fly or
+      teleport. Spawn zombies (spawn eggs): it fights them and picks up the drops.
+- [ ] **Guard post:** `/emp stay <name>`. It patrols its area (16 blocks) and fights mobs that come near.
+- [ ] **Armour:** put iron armour in its backpack (its menu): it wears it.
+- [ ] **Bow:** give it a bow and arrows: it shoots mobs more than 4 blocks away.
+- [ ] **Knocked out, not killed:** let a lot of zombies beat it. It lies down for 60 s and gets up healed.
+- [ ] **Creepers never explode** on it.
+- [ ] Torches in its backpack: it lights up dark spots.
+
+### Villager trader
+- **Set up:** a few villagers with jobs (put workstations next to them, e.g. a lectern or fletching table),
+  inside the trader's area (8 blocks). Fill its supply with what the trades take (e.g. sticks for a fletcher).
+- **See:** `/emp trades <name>`: pick a villager and one of its trades. It walks over and trades whenever
+  that villager has stock, and delivers the emeralds or items.
+- [ ] Trades made  - [ ] **Crafting:** take the sticks away but leave logs: it crafts planks into sticks itself
+- [ ] `/trades <item>` finds villagers selling something
+
+### Courier
+- **Set up:** two chests a few blocks apart (or further: up to 64 blocks it walks). Put items in the first.
+- **Route:** `/emp route <name> add click click`, then click the first chest, then the second.
+- **See:** it picks up a load, walks it over and unloads.
+- [ ] Items carried  - [ ] `/emp route <name> add click click oak_log keep 16`: only logs, leaving 16 behind
+- [ ] Chain it: lumberjack chest → smelter's supply chest
+
+---
+
+## 6. More NPC features
+
+- [ ] `/emp report`: what your NPCs did while you were away (also shown when you log back in after 30+ min).
+- [ ] `/emp board status`: a live status board in the world. `/emp board remove` takes it down.
+- [ ] `/emp trust <friend>` lets a friend manage your NPCs (needs the second account).
+- [ ] `/sort`: tidies the chests around you by category.
+- [ ] `/guide <x> <z>` (or an NPC's name): a trail of particles leads you there on foot.
+- [ ] `/emp market`: says the market is off (expected: no economy on this server).
+
+---
+
+## 7. WorldEdit
+
+- [ ] `//wand` then select two corners, `//set stone`, `//undo`: WorldEdit itself works.
+
+---
+
+## 8. Voice chat (Fabric + the mod, see section 0)
+
+- [ ] Join, press **V**: the voice chat menu opens and shows it's connected.
+- [ ] With a second player: you hear each other, louder when close and fading with distance.
+
+---
+
+## 9. Performance
+
+Do this with all your NPCs working at once:
+
+- [ ] `/spark tps`: TPS should stay at **20**, and the "95%ile" tick time under **50 ms**.
+- [ ] `/spark profiler start`, wait 2 minutes, then `/spark profiler stop`. It gives a link that shows
+      what's using the time. Look for `ArcEmployees` near the top.
+- [ ] **Chunk pre-generation:** `/chunky radius 300` then `/chunky start`. Progress shows in chat;
+      `/chunky cancel` stops it.
+
+---
+
+## 10. Saving and restarting
+
+- [ ] Type `stop` in the server console. It saves and closes.
+- [ ] Start it again and join: your **kingdom**, every **NPC** (job, home, area, storage, routes) and the
+      world are all still there. (This checks the kingdom-saving fix.)
+- [ ] Finally: `/kingdom delete Testland`.
+
+---
+
+## If something goes wrong
+
+- The server console shows errors in red. Copy the lines around one, or the file
+  `logs/latest.log`, and send it over.
+- `/emp debug <name>` logs what an NPC is trying to do and why it fails to the console.
+- `/emp reload` reloads the NPC plugin's config after editing `plugins/ArcEmployees/config.yml`.

@@ -113,22 +113,8 @@ Start it with `start.bat` (Windows), `start.command` (macOS) or `start.sh` (Linu
 it asks you to accept the EULA. Then connect Minecraft 26.3 to `localhost`. Type `stop` in the
 server window to shut it down safely.
 
-### Test checklist
+### Testing everything
 
-Ops ignore the NPC limits, so test those while **not** op (`deop <name>` in the server window).
-Use `op <name>` for admin commands.
-
-- [ ] `/kingdom claim Test`: a Core is placed and 2 free settlers appear. Hire both (shift-right-click).
-- [ ] Try to hire a 3rd NPC while not op: it's refused (2 per player).
-- [ ] With a second account (or a friend on your LAN), `/kingdom addruler <them>` and fill the kingdom
-      to 6, then try a 7th: it's refused (6 per kingdom).
-- [ ] Put bread in an NPC's pantry chest (`/emp pantry <name>`); take it away and check that it stops working.
-- [ ] `/emp house <name>`: pick a starter house and its site is marked where you stand. Build it
-      (or `/emp house <name> self on` to have the NPC build it); once it's 90% done, the NPC moves in.
-      Or look at a bed you built (with a door within 8 blocks) and run `/emp house <name>`.
-- [ ] Builder: `/emp blueprints upload`, click the link (http://localhost:8101/...), drop a
-      `.schem` file, then give it to a builder with `/emp build <builder> <blueprint>`.
-- [ ] `/map`: opens the 3D planner in your browser.
-- [ ] Voice chat: with the Simple Voice Chat mod installed in your game, press V to open its menu.
-- [ ] `/spark tps` and `/spark profiler` with all NPCs working.
-- [ ] `/chunky radius 500` then `/chunky start`: pre-generation runs.
+[`TESTING.md`](TESTING.md) walks through every feature on the test server: kingdoms, hiring and
+the limits, each of the 10 NPC jobs, blueprints, voice chat and performance. It also covers which
+Minecraft version to open (26.3, plus Fabric for voice chat).
