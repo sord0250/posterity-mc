@@ -41,8 +41,8 @@ player and 6 per kingdom.
 
    It asks you to accept Mojang's EULA, installs Java 25, builds everything into
    `/opt/minecraft/server` and starts it as a systemd service that comes back after reboots. The
-   world is backed up every night to `/opt/minecraft/backups`, and the last 7 days are kept. Copy
-   backups off the VM now and then: they disappear with it.
+   world is backed up every night to `/opt/minecraft/backups`, and the last 7 days are kept. Those
+   disappear with the VM, so set up an off-site copy (next section).
 
 3. In the server console (`sudo -u minecraft tmux attach -t minecraft`, leave with Ctrl+B then D):
 
@@ -50,6 +50,29 @@ player and 6 per kingdom.
    whitelist add <each player>
    op <your name>
    ```
+
+## Off-site backups
+
+The nightly backup (`server/backup.sh`) also uploads the newest backup with
+[rclone](https://rclone.org) and deletes the older ones there, so only the latest is kept off the
+VM. Set up a remote once, as the `minecraft` user:
+
+```bash
+sudo -u minecraft -H rclone config
+```
+
+- **Google Drive:** name the remote `gdrive`, scope `drive.file`. Backups go to a
+  *Posterity-Backups* folder. Use your own client ID (Google Cloud console, *Desktop app* client,
+  app published): rclone's shared one is often rate-limited, and an unpublished app's sign-in
+  expires after 7 days.
+- **Backblaze B2** (10 GB free): name the remote `b2`, with a key limited to one bucket. Backups go
+  to that bucket; set its lifecycle to keep only the last version.
+- **Anywhere else:** put the destination (e.g. `myremote:some/folder`) on one line in
+  `/opt/minecraft/backup-offsite`.
+
+Test it with `sudo systemctl start minecraft-backup`, then `journalctl -u minecraft-backup -n 30`.
+A failed upload is logged and never affects the backup on the VM. Automatic updates keep
+`/opt/minecraft/backup.sh` current, with no restart.
 
 ## Monitoring dashboard
 

@@ -70,13 +70,19 @@ update_monitor() {
   return 0
 }
 
+# The nightly backup script runs from $BASE/backup.sh. Keep it in step with
+# the repo on every run; it needs no restart.
+if [ -f "$REPO/server/backup.sh" ] && ! cmp -s "$REPO/server/backup.sh" "$BASE/backup.sh"; then
+  install -m 755 -o minecraft -g minecraft "$REPO/server/backup.sh" "$BASE/backup.sh" && echo "Updated the backup script."
+fi
+
 git_ fetch -q origin "$BRANCH"
 HERE=$(git_ rev-parse HEAD)
 THERE=$(git_ rev-parse "origin/$BRANCH")
 [ "$HERE" = "$THERE" ] && exit 0
 SHORT=${THERE:0:7}
 
-if git_ diff --quiet "$HERE" "$THERE" -- plugins server ':(exclude)server/monitor' ':(exclude)server/install-monitor.sh' ':(exclude)server/*.md'; then
+if git_ diff --quiet "$HERE" "$THERE" -- plugins server ':(exclude)server/monitor' ':(exclude)server/install-monitor.sh' ':(exclude)server/*.md' ':(exclude)server/backup.sh'; then
   git_ merge -q --ff-only "origin/$BRANCH"
   echo "Pulled $SHORT (no plugin or server changes, no restart)."
   update_monitor

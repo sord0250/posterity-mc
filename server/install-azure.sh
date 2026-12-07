@@ -12,7 +12,8 @@
 #   - adds a systemd service (minecraft.service) that starts it at boot, inside
 #     tmux so you can reach the console: sudo -u minecraft tmux attach -t minecraft
 #     (leave the console again with Ctrl+B then D, not Ctrl+C);
-#   - adds a nightly world backup to /opt/minecraft/backups (keeps 7 days);
+#   - adds a nightly world backup to /opt/minecraft/backups (keeps 7 days),
+#     also uploaded off the VM if rclone is set up (see backup.sh);
 #   - keeps the server up to date with GitHub: every 5 minutes it checks the
 #     branch it follows (main), and when the plugins change it builds them and
 #     restarts the server once nobody is online (see auto-update.sh).
@@ -47,10 +48,10 @@ BASE=/opt/minecraft
 SERVER="$BASE/server"
 REPO="$BASE/repo"
 
-echo "==> Installing Java 25, Maven, git, tmux, unzip"
+echo "==> Installing Java 25, Maven, git, tmux, unzip, rclone"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q openjdk-25-jdk-headless maven git tmux unzip curl
+apt-get install -y -q openjdk-25-jdk-headless maven git tmux unzip curl rclone
 
 if ! id minecraft >/dev/null 2>&1; then
   echo "==> Creating the minecraft user"
@@ -102,24 +103,8 @@ if ! grep -q "^eula=true" "$SERVER/eula.txt" 2>/dev/null; then
 fi
 
 echo "==> Installing the backup script"
-cat > "$BASE/backup.sh" <<'EOF'
-#!/usr/bin/env bash
-# Saves the world and archives it to /opt/minecraft/backups, keeping 7 days.
-set -euo pipefail
-cd /opt/minecraft/server
-say() { tmux send-keys -t minecraft "$1" Enter 2>/dev/null || true; }
-if tmux has-session -t minecraft 2>/dev/null; then
-  say "save-off"; say "save-all flush"; sleep 15
-fi
-trap 'say "save-on"' EXIT
-stamp="$(date +%Y-%m-%d_%H%M)"
-# Every world folder (world, world_nether, world_the_end...) and the plugins' data, not their jars.
-tar -czf "/opt/minecraft/backups/world-$stamp.tar.gz" --exclude='plugins/*.jar' --exclude='plugins/.paper-remapped' \
-  $(ls -d world* plugins server.properties whitelist.json ops.json 2>/dev/null)
-find /opt/minecraft/backups -name 'world-*.tar.gz' -mtime +7 -delete
-EOF
-chmod +x "$BASE/backup.sh"
-chown minecraft:minecraft "$BASE/backup.sh"
+# auto-update.sh keeps this copy in step with the repo.
+install -m 755 -o minecraft -g minecraft "$REPO/server/backup.sh" "$BASE/backup.sh"
 
 echo "==> Installing systemd units"
 cat > /etc/systemd/system/minecraft.service <<EOF
