@@ -133,8 +133,9 @@ Type=forking
 User=minecraft
 WorkingDirectory=$SERVER
 ExecStart=/usr/bin/tmux new-session -d -s minecraft $SERVER/start.sh
-# "stop" saves the world and shuts down cleanly; wait for that to finish.
-ExecStop=/bin/sh -c '/usr/bin/tmux send-keys -t minecraft stop Enter; while /usr/bin/tmux has-session -t minecraft 2>/dev/null; do sleep 1; done'
+# "stop" saves the world and shuts down cleanly; wait for that to finish. It's
+# typed again every 10 s, in case the server was still starting up and missed it.
+ExecStop=/bin/sh -c 'while /usr/bin/tmux has-session -t minecraft 2>/dev/null; do /usr/bin/tmux send-keys -t minecraft stop Enter; for _ in 1 2 3 4 5 6 7 8 9 10; do /usr/bin/tmux has-session -t minecraft 2>/dev/null || exit 0; sleep 1; done; done'
 TimeoutStopSec=120
 Restart=on-failure
 RestartSec=15

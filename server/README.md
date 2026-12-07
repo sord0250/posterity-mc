@@ -51,6 +51,51 @@ player and 6 per kingdom.
    op <your name>
    ```
 
+## Bringing in an existing world
+
+The installer starts the server on a brand-new world. To use a world you already have instead:
+
+1. **Open it once in Minecraft 26.3** (singleplayer), then quit to the title screen. That upgrades
+   it to 26.3. The server can upgrade a world, never downgrade one, so a world from a newer
+   snapshot won't load.
+2. **Zip it.** A singleplayer world is a folder in `%APPDATA%\.minecraft\saves\` (Windows) or
+   `~/Library/Application Support/minecraft/saves/` (macOS). In PowerShell:
+
+   ```powershell
+   Compress-Archive "$env:APPDATA\.minecraft\saves\My World" "$HOME\Desktop\world.zip"
+   ```
+
+   A zip of another server's `world` folder works too, including a Spigot/Paper server's
+   separate `world_nether` and `world_the_end` folders, if they're in the same zip.
+3. **Copy it to the VM:**
+
+   ```powershell
+   scp -i path\to\your-key.pem "$HOME\Desktop\world.zip" azureuser@posterity.eastus.cloudapp.azure.com:~
+   ```
+
+4. **On the VM**, after `install-azure.sh` has run:
+
+   ```bash
+   sudo /opt/minecraft/repo/server/import-world.sh ~/world.zip
+   ```
+
+   It stops the server, moves the current world to `/opt/minecraft/backups/world-before-import-…`
+   (nothing is deleted), puts yours in, and starts the server again. Watch it load with
+   `sudo tail -f /opt/minecraft/server/logs/latest.log`.
+
+Worth knowing:
+
+- **Items in your own inventory may not come across.** In singleplayer, the host's inventory is
+  stored in the world's `level.dat`, not under the player's ID as on a server. Put anything
+  you want to keep in a chest first.
+- Blocks and items from **mods** disappear: Paper runs vanilla Minecraft.
+- Villagers already in the world count as natural, so they can be hired. Kingdoms and NPCs start
+  empty.
+- The nightly backup and the automatic updates both leave the world alone: updates only replace
+  plugin and server jars.
+- To pre-generate land beyond what you've explored: `chunky radius 3000` then `chunky start`
+  in the console.
+
 ## Automatic updates
 
 The server follows the `main` branch on GitHub. Push a change to `main` and, within 5 minutes:
