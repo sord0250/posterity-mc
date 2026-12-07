@@ -611,6 +611,26 @@ web server (`web.enabled`).
    skipped and retried every 30 seconds; when every layer is done it checks the build once more.
    After a restart (or any change) it carries on from the layer it was on, then checks every layer
    again before calling it finished.
+
+   **What's inside blocks** comes along too. Sign text (both sides, colour, glow, wax), banner
+   patterns and player-head skins go on as each block is placed, at no cost. Chests, barrels,
+   dispensers, droppers, hoppers, furnaces, brewing stands, shulker boxes and crafters are filled
+   once the build is up, with the same items in the same slots. Those items come from your storage
+   like any other material, so they're on the materials list and fetched with the rest. A schematic's
+   named or enchanted item is filled with the plain kind. If there aren't enough, it fills what it can
+   and the finished message says what the containers came up short of. Each container is filled once:
+   one that already has something in it is left as it is, and repairs never refill. Spawners and
+   command blocks are never built, and their contents never copied. Lecterns, jukeboxes and pots
+   are built empty. Contents are read from `.schem`, `.litematic` and `.nbt` files (old MCEdit
+   `.schematic` files build without them).
+
+   **Redstone starts up when it's done.** Blocks go in without block updates, so circuits sit frozen as
+   the schematic saved them. When the last block is in (and after a repair that put something back),
+   the builder sets every redstone part, and each block touching one, again with updates on, as a
+   player placing it would. Wire finds its power, torches and repeaters check their input, observers
+   fire, and clocks start. Repeater delays, comparator modes and the like are part of the block, so they
+   come out as drawn. Redstone left without support (a block it couldn't place under it) pops off then,
+   as it would in vanilla.
 5. **Take it down** (`/emp build <name> dismantle`): the builder breaks what it built, top layer
    first, and takes the blocks themselves back to storage. Only blocks that are still what the
    blueprint has there come down, so things added since stay, and so do chests with something in

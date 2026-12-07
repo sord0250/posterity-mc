@@ -74,12 +74,12 @@ public final class BuildMaterials {
     }
 
     public static Map<Material, Integer> spare(ArcEmployees plugin, Employee e, BuildOrder o) {
-        return spare(have(plugin, e, o), o.remaining(Bukkit.getWorld(o.world)), e);
+        return spare(have(plugin, e, o), o.needed(Bukkit.getWorld(o.world)), e);
     }
 
     /** What's left to place, most short first; what's short is crafted from spare materials where it can be. */
     public static List<Line> lines(ArcEmployees plugin, Employee e, BuildOrder o) {
-        Map<Material, Integer> need = o.remaining(Bukkit.getWorld(o.world));
+        Map<Material, Integer> need = o.needed(Bukkit.getWorld(o.world));
         Map<Material, Integer> have = have(plugin, e, o);
         Map<Material, Integer> spare = spare(have, need, e);
         List<Line> out = new ArrayList<>();

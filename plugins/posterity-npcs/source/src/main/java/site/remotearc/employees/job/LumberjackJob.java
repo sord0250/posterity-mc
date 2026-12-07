@@ -22,7 +22,7 @@ import java.util.Map;
  */
 final class LumberjackJob implements Job {
 
-    private List<BlockPos> bases = List.of();
+    private List<BlockPos> bases = new java.util.ArrayList<>();
     private String idle = "Looking for trees";
 
     /** A scan in progress: the next column to look at, and the bases found so far this pass. */

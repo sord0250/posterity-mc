@@ -196,6 +196,11 @@ the right spot, give it a storage chest (`/emp storage <name> chest`), and a pan
 - [ ] **3D planner:** `/map` gives a link that opens the planner in your browser. Place a few blocks,
       **Send to <builder>**, and it builds them.
 - [ ] `/emp repair <name> on`: break a block of the finished build and it puts it back.
+- [ ] **Contents and redstone:** save a small build with WorldEdit (`//copy`, `//schem save test`) that has a
+      chest with a few items, a dispenser with arrows, a sign with text and a torch-and-repeater clock. Put the
+      blocks and the items in the supply chest and have a builder build it. The items show in
+      `/emp build <name> materials`; when it's finished the chest and dispenser hold them, the sign reads the
+      same, and the clock is ticking.
 
 ### Smelter / cook
 - **Set up:** 2–3 furnaces (and/or a smoker and blast furnace) within 4 blocks of where it's hired,

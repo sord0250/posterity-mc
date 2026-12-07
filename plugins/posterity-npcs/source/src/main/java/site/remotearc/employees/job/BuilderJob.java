@@ -253,8 +253,15 @@ final class BuilderJob implements Job {
             }
             return new FillTunnelTask(world, BlockPos.unpack(best), was);
         }
+        if (!repairing) {
+            // Built: now put in what the schematic's chests, dispensers and the like hold.
+            Task fill = fillContainers(w, o, world);
+            if (fill != null) return fill;
+        }
         o.finished = true;
         w.plugin().manager().markDirty();
+        int woke = repairing && repaired == 0 ? 0 : site.remotearc.employees.build.RedstoneWake.wake(o, world);
+        if (woke > 0 && w.e.debug) w.plugin().getLogger().info("[debug " + w.e.name + "] woke the redstone: " + woke + " blocks updated");
         if (repairing) {
             repairing = false;
             if (repaired > 0) {
@@ -266,8 +273,12 @@ final class BuilderJob implements Job {
         }
         int left = givenUp.size() + unreachedThisPass;
         double refund = refundStock(w, o);
+        String shortText = fillShort.isEmpty() ? "" : " <yellow>Its containers came up short of " + shortText(4)
+                + ": there weren't enough in storage. Top them up by hand.";
+        fillShort.clear();
         w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " finished building " + o.blueprint
                 + (left > 0 ? "<yellow>, except " + left + " blocks it couldn't reach or place" : "") + "."
+                + shortText
                 + (refund > 0 ? " <gray>The bought materials it didn't need were refunded: <white>"
                     + site.remotearc.employees.util.Msg.money(refund) + "</white>." : ""), true);
         idle = "Finished building " + o.blueprint;
@@ -454,6 +465,8 @@ final class BuilderJob implements Job {
         digLayer = -1;
         craftFetched = null;
         craftTries.clear();
+        fillFetched.clear();
+        fillShort.clear();
         resumed = o != null && o.layer > 0 && !o.dismantle;
         if (o == null || !o.dismantle) taken = 0;
     }
@@ -757,6 +770,9 @@ final class BuilderJob implements Job {
             Material sub = BuildOrder.substitute(item);
             if (sub != null) out.add(sub);
         }
+        for (site.remotearc.employees.build.BlockExtra ex : o.plan.extras.values()) {
+            for (site.remotearc.employees.build.BlockExtra.Slot sl : ex.items) out.add(sl.item());
+        }
         return out;
     }
 
@@ -775,6 +791,146 @@ final class BuilderJob implements Job {
         for (int i = 0; i < list.size() && i < max; i++) parts.add(list.get(i).getValue() + " " + Items.name(list.get(i).getKey()));
         if (list.size() > max) parts.add("and " + (list.size() - max) + " more");
         return String.join(", ", parts);
+    }
+
+    // ── filling containers ────────────────────────────────────────────────
+
+    /** Containers it has fetched items for already (one fetch each, so a short supply can't keep it going round). */
+    private final Set<Integer> fillFetched = new HashSet<>();
+    /** What the containers came up short of, for the finished message. */
+    private final Map<Material, Integer> fillShort = new EnumMap<>(Material.class);
+
+    /**
+     * Once every block is in: fills the schematic's containers, nearest first,
+     * with items from its backpack, the build's bought stock and the supply
+     * chests. A container that's gone, or that already has something in it,
+     * is left as it is. Null when there's none left to fill.
+     */
+    private Task fillContainers(Worker w, BuildOrder o, World world) {
+        Map<Integer, site.remotearc.employees.build.BlockExtra> left = o.toFill();
+        if (left.isEmpty()) return null;
+        double x = w.e.location.getX(), y = w.e.location.getY(), z = w.e.location.getZ();
+        int best = -1;
+        BlockPos bestPos = null;
+        double bestD = Double.MAX_VALUE;
+        for (int cell : left.keySet()) {
+            int[] l = o.local(cell);
+            BlockPos p = o.toWorld(l[0], l[1], l[2]);
+            Block b = p.block(world);
+            if (!(b.getState(false) instanceof org.bukkit.block.Container c) || !c.getInventory().isEmpty()) {
+                o.filled.add(cell);   // not built, or filled already (by hand): leave it
+                w.plugin().manager().markDirty();
+                continue;
+            }
+            double d = p.distanceSq(x, y, z);
+            if (d < bestD) {
+                bestD = d;
+                best = cell;
+                bestPos = p;
+            }
+        }
+        if (bestPos == null) return null;
+        if (fillFetched.add(best)) {
+            // Fetch what the containers still need that it doesn't have with it.
+            supply = Supply.available(w.plugin(), w.e);
+            Map<Material, Integer> fetch = new EnumMap<>(Material.class);
+            o.contentsLeft().forEach((m, n) -> {
+                int want = n - plainCount(w, m) - o.stocked(m);
+                int there = supply.getOrDefault(m, 0);
+                if (want > 0 && there > 0 && !w.recentlyMissed(m)) fetch.put(m, Math.min(want, there));
+            });
+            if (!fetch.isEmpty()) {
+                Task t = FetchTask.create(w, fetch, "items for the build's chests");
+                if (t != null) return t;
+            }
+        }
+        return new FillContainerTask(world, bestPos, best, left.get(best));
+    }
+
+    private static int plainCount(Worker w, Material m) {
+        int n = 0;
+        for (ItemStack it : w.e.backpack.getStorageContents()) if (Items.isPlain(it) && it.getType() == m) n += it.getAmount();
+        return n;
+    }
+
+    /** Takes up to n plain items of a kind from the backpack; returns how many. */
+    private static int takePlain(Worker w, Material m, int n) {
+        int left = n;
+        ItemStack[] slots = w.e.backpack.getStorageContents();
+        for (int i = 0; i < slots.length && left > 0; i++) {
+            ItemStack it = slots[i];
+            if (!Items.isPlain(it) || it.getType() != m) continue;
+            int use = Math.min(left, it.getAmount());
+            left -= use;
+            if (use == it.getAmount()) slots[i] = null;
+            else it.setAmount(it.getAmount() - use);
+        }
+        w.e.backpack.setStorageContents(slots);
+        return n - left;
+    }
+
+    String shortText(int max) {
+        List<Map.Entry<Material, Integer>> list = new ArrayList<>(fillShort.entrySet());
+        list.sort((a, b) -> b.getValue() - a.getValue());
+        List<String> parts = new ArrayList<>();
+        for (int i = 0; i < list.size() && i < max; i++) parts.add(list.get(i).getValue() + " " + Items.name(list.get(i).getKey()));
+        if (list.size() > max) parts.add("and " + (list.size() - max) + " more");
+        return String.join(", ", parts);
+    }
+
+    /** Goes to a container of the build and puts in what the schematic has there. */
+    private final class FillContainerTask implements Task {
+        private final BlockPos at;
+        private final int cell;
+        private final site.remotearc.employees.build.BlockExtra extra;
+        private final Pathfinder.Goal goal;
+        private final Vector target;
+
+        FillContainerTask(World world, BlockPos at, int cell, site.remotearc.employees.build.BlockExtra extra) {
+            this.at = at;
+            this.cell = cell;
+            this.extra = extra;
+            this.target = new Vector(at.centerX(), at.centerY(), at.centerZ());
+            this.goal = Pathfinder.reachBlock(world, at, Pathfinder.REACH - 0.3, false);
+        }
+
+        @Override
+        public Vector workTarget() {
+            return target;
+        }
+
+        @Override
+        public Result tick(Worker w) {
+            BuildOrder o = w.e.build;
+            if (o != order || o == null || o.plan == null) return Result.DONE;
+            Worker.Move m = w.walk(goal, target);
+            if (m == Worker.Move.MOVING) return Result.RUNNING;
+            Block b = at.block(w.world());
+            if (b.getState(false) instanceof org.bukkit.block.Container c && c.getInventory().isEmpty()) {
+                if (m == Worker.Move.FAILED) {
+                    // Walled in (a dispenser inside a machine): reach in from here, as with blocks it can't get to.
+                    w.world().spawnParticle(org.bukkit.Particle.PORTAL, at.centerX(), at.centerY(), at.centerZ(), 12, 0.3, 0.3, 0.3, 0.2);
+                }
+                w.lookAt(at);
+                w.swing();
+                Map<Material, Integer> shortBy = extra.fill(b, (item, n) -> {
+                    int got = takePlain(w, item, n);
+                    if (got < n) got += o.takeStock(item, n - got);
+                    return got;
+                });
+                shortBy.forEach((item, n) -> fillShort.merge(item, n, Integer::sum));
+            }
+            o.filled.add(cell);
+            w.plugin().manager().markDirty();
+            return Result.DONE;
+        }
+
+        @Override
+        public String status(Worker w) {
+            BuildOrder o = w.e.build;
+            int n = o == null ? 0 : o.toFill().size();
+            return "Filling the build's containers (" + n + " left)";
+        }
     }
 
     // ── the building itself ───────────────────────────────────────────────
@@ -928,6 +1084,9 @@ final class BuilderJob implements Job {
             if (b.getType() != want.getMaterial()) w.plugin().blockLog().removing(w.e, b);
             b.setBlockData(want, false);
             if (b.getType() != Material.AIR) w.plugin().blockLog().placed(w.e, b);
+            // Sign text, banner patterns, a head's skin: free, on as it's placed.
+            site.remotearc.employees.build.BlockExtra extra = o.extraAt(b.getX(), b.getY(), b.getZ());
+            if (extra != null && extra.decorates()) extra.decorate(b);
             w.placeEffect(b);
             if (repairing) {
                 w.e.stats.blocksRepaired++;
@@ -1009,7 +1168,7 @@ final class BuilderJob implements Job {
         // Only as many as the build still needs: the rest (dirt it dug out...) goes to storage.
         if (needLeft == null || w.now() - needAt > 200) {
             Map<Material, Integer> need = new EnumMap<>(Material.class);
-            o.remaining(w.world()).forEach((k, n) -> {
+            o.needed(w.world()).forEach((k, n) -> {
                 need.merge(k, n, Integer::sum);
                 Material sub = BuildOrder.substitute(k);
                 if (sub != null) need.merge(sub, n, Integer::sum);

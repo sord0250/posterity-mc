@@ -60,6 +60,8 @@ public final class BuildOrder {
     public final Map<String, Material> replacements = new java.util.TreeMap<>();
     /** Single blocks left out (blueprint cells, as indexes into the plan). */
     public final java.util.Set<Integer> skipped = new java.util.HashSet<>();
+    /** Blueprint cells (by cell index) whose container has been filled, or found already full: never filled again. */
+    public final java.util.Set<Integer> filled = new java.util.HashSet<>();
 
     /** Once finished, blocks the owner changes in and round it become part of the plan (see FollowChanges). */
     public boolean follow = true;
@@ -538,6 +540,7 @@ public final class BuildOrder {
         for (Map.Entry<Material, Material> en : swaps.entrySet()) s.set("swaps." + en.getKey().name(), en.getValue().name());
         for (Map.Entry<String, Material> en : replacements.entrySet()) s.set("replace." + en.getKey(), en.getValue().name());
         if (!skipped.isEmpty()) s.set("skipped", skipped.stream().sorted().map(String::valueOf).toList());
+        if (!filled.isEmpty()) s.set("filled", filled.stream().sorted().map(String::valueOf).toList());
         for (Map.Entry<Material, double[]> en : stock.entrySet()) {
             s.set("stock." + en.getKey().name(), (int) en.getValue()[0] + ";" + en.getValue()[1]);
         }
@@ -583,6 +586,13 @@ public final class BuildOrder {
                 // a broken entry: drop it
             }
         }
+        for (String k : s.getStringList("filled")) {
+            try {
+                o.filled.add(Integer.parseInt(k));
+            } catch (NumberFormatException ignored) {
+                // a broken entry: drop it
+            }
+        }
         ConfigurationSection rp = s.getConfigurationSection("replace");
         if (rp != null) for (String k : rp.getKeys(false)) {
             Material to = Material.matchMaterial(rp.getString(k, ""));
@@ -623,6 +633,55 @@ public final class BuildOrder {
                 }
             }
         }
+        return out;
+    }
+
+    /**
+     * Containers of the blueprint still to be filled: cell index → its extra.
+     * Only cells that are part of the build (not left out).
+     */
+    public java.util.Map<Integer, BlockExtra> toFill() {
+        java.util.Map<Integer, BlockExtra> out = new java.util.HashMap<>();
+        if (plan == null || plan.extras.isEmpty()) return out;
+        for (java.util.Map.Entry<Integer, BlockExtra> en : plan.extras.entrySet()) {
+            if (en.getValue().items.isEmpty() || filled.contains(en.getKey())) continue;
+            int[] l = local(en.getKey());
+            if (cell(l[0], l[1], l[2]) < 0) continue;
+            out.put(en.getKey(), en.getValue());
+        }
+        return out;
+    }
+
+    /** {lx, ly, lz} of a cell index. */
+    public int[] local(int cellIndex) {
+        int lx = cellIndex % plan.sx, rest = cellIndex / plan.sx;
+        return new int[]{lx, rest / plan.sz, rest % plan.sz};
+    }
+
+    /** The cell index at a world position, or -1 if outside the build. */
+    public int cellIndexAt(int wx, int wy, int wz) {
+        int[] l = toLocal(wx, wy, wz);
+        return l == null ? -1 : index(l[0], l[1], l[2]);
+    }
+
+    /** What a world position keeps besides its block (sign text, a chest's items...), or null. */
+    public BlockExtra extraAt(int wx, int wy, int wz) {
+        if (plan == null || plan.extras.isEmpty()) return null;
+        int i = cellIndexAt(wx, wy, wz);
+        return i < 0 ? null : plan.extras.get(i);
+    }
+
+    /** Items for the containers still to fill, per item. */
+    public java.util.Map<Material, Integer> contentsLeft() {
+        java.util.Map<Material, Integer> out = new java.util.EnumMap<>(Material.class);
+        for (BlockExtra ex : toFill().values()) ex.itemTotals().forEach((m, n) -> out.merge(m, n, Integer::sum));
+        return out;
+    }
+
+    /** Everything still needed: the blocks still to place and the items for its containers. */
+    public java.util.Map<Material, Integer> needed(org.bukkit.World w) {
+        java.util.Map<Material, Integer> out = remaining(w);
+        contentsLeft().forEach((m, n) -> out.merge(m, n, Integer::sum));
         return out;
     }
 

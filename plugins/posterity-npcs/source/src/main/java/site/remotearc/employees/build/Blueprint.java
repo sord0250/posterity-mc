@@ -33,6 +33,13 @@ public final class Blueprint {
     /** Saved by a newer Minecraft than this server runs. */
     public final boolean newer;
 
+    /**
+     * What some cells keep besides their block (a chest's items, a sign's
+     * text...), by cell index ({@code (y*sz+z)*sx+x}). Empty for blueprints
+     * planned in the game.
+     */
+    public java.util.Map<Integer, BlockExtra> extras = java.util.Map.of();
+
     Blueprint(String name, String format, int sx, int sy, int sz, List<BlockData> palette, short[] cells, Set<String> unknown,
               java.util.Map<Integer, String> unknownStates, boolean newer) {
         this.name = name;
@@ -63,6 +70,11 @@ public final class Blueprint {
             if (st != null) out.merge(blockName(st), 1, Integer::sum);
         }
         return out;
+    }
+
+    /** What cell (x,y,z) keeps besides its block, or null. */
+    public BlockExtra extra(int x, int y, int z) {
+        return extras.isEmpty() ? null : extras.get((y * sz + z) * sx + x);
     }
 
     /** Palette index at (x,y,z), or -1 to leave the world as it is. */

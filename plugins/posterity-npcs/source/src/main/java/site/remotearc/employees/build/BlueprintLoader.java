@@ -107,6 +107,8 @@ public final class BlueprintLoader {
         final Map<Integer, String> unknownStates = new HashMap<>();
         /** The Minecraft data version the file was saved with (0: not said). */
         int dataVersion;
+        /** Block entities worth keeping, by cell index. */
+        final Map<Integer, BlockExtra> extras = new HashMap<>();
         private final UnaryOperator<String> fixer;
 
         Plan(int sx, int sy, int sz, int maxVolume, UnaryOperator<String> fixer) throws IOException {
@@ -178,9 +180,22 @@ public final class BlueprintLoader {
             cells[(y * sz + z) * sx + x] = (short) idx;
         }
 
+        /** A block entity at (x,y,z), as the file has it. A broken one is skipped: the block still gets built. */
+        void blockEntity(int x, int y, int z, Map<String, Object> nbt) {
+            if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return;
+            try {
+                BlockExtra ex = BlockExtra.fromNbt(nbt, dataVersion);
+                if (ex != null) extras.put((y * sz + z) * sx + x, ex);
+            } catch (RuntimeException ignored) {
+                // left plain
+            }
+        }
+
         Blueprint done(String name, String format) {
-            return new Blueprint(name, format, sx, sy, sz, palette, cells, unknown, unknownStates,
+            Blueprint bp = new Blueprint(name, format, sx, sy, sz, palette, cells, unknown, unknownStates,
                     dataVersion > Bukkit.getUnsafe().getDataVersion());
+            if (!extras.isEmpty()) bp.extras = Map.copyOf(extras);
+            return bp;
         }
     }
 
@@ -202,7 +217,7 @@ public final class BlueprintLoader {
         int dataVersion = Nbt.integer(root, "MinecraftDataVersion", 0);
 
         // Each region has a corner and a size that may be negative; work out the enclosing box.
-        record Region(int x, int y, int z, int sx, int sy, int sz, List<Object> palette, long[] states) {}
+        record Region(int x, int y, int z, int sx, int sy, int sz, List<Object> palette, long[] states, List<Object> tiles) {}
         List<Region> list = new ArrayList<>();
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
@@ -215,7 +230,8 @@ public final class BlueprintLoader {
             int sx = Nbt.integer(size, "x", 0), sy = Nbt.integer(size, "y", 0), sz = Nbt.integer(size, "z", 0);
             if (sx == 0 || sy == 0 || sz == 0) continue;
             int x0 = sx < 0 ? px + sx + 1 : px, y0 = sy < 0 ? py + sy + 1 : py, z0 = sz < 0 ? pz + sz + 1 : pz;
-            Region reg = new Region(x0, y0, z0, Math.abs(sx), Math.abs(sy), Math.abs(sz), Nbt.list(r, "BlockStatePalette"), states);
+            Region reg = new Region(x0, y0, z0, Math.abs(sx), Math.abs(sy), Math.abs(sz), Nbt.list(r, "BlockStatePalette"), states,
+                    Nbt.list(r, "TileEntities"));
             list.add(reg);
             minX = Math.min(minX, x0);
             minY = Math.min(minY, y0);
@@ -248,6 +264,13 @@ public final class BlueprintLoader {
                 int idx = v < ids.length ? ids[(int) v] : -1;
                 int y = i / layer, rest = i % layer, z = rest / r.sx, x = rest % r.sx;
                 plan.set(r.x - minX + x, r.y - minY + y, r.z - minZ + z, idx);
+            }
+            // Block entities: x, y, z from the region's low corner.
+            for (Object t : r.tiles) {
+                if (!(t instanceof Map<?, ?> raw)) continue;
+                @SuppressWarnings("unchecked") Map<String, Object> te = (Map<String, Object>) raw;
+                if (!(te.get("x") instanceof Number tx) || !(te.get("y") instanceof Number ty) || !(te.get("z") instanceof Number tz)) continue;
+                plan.blockEntity(r.x - minX + tx.intValue(), r.y - minY + ty.intValue(), r.z - minZ + tz.intValue(), te);
             }
         }
         return plan.done(name, "Litematica");
@@ -311,6 +334,25 @@ public final class BlueprintLoader {
             plan.set(x, y, z, ids.getOrDefault(value, -1));
             i++;
         }
+        // Block entities: v3 under Blocks, with their data in "Data"; v2 "BlockEntities", v1 "TileEntities", data alongside.
+        List<Object> tiles;
+        if (version >= 3) {
+            Map<String, Object> blocks = Nbt.compound(s, "Blocks");
+            tiles = blocks == null ? List.of() : Nbt.list(blocks, "BlockEntities");
+        } else {
+            tiles = s.containsKey("BlockEntities") ? Nbt.list(s, "BlockEntities") : Nbt.list(s, "TileEntities");
+        }
+        for (Object t : tiles) {
+            if (!(t instanceof Map<?, ?> raw)) continue;
+            @SuppressWarnings("unchecked") Map<String, Object> te = (Map<String, Object>) raw;
+            if (!(te.get("Pos") instanceof int[] at) || at.length < 3) continue;
+            Map<String, Object> teData = te;
+            if (version >= 3 && Nbt.compound(te, "Data") != null) {
+                teData = new HashMap<>(Nbt.compound(te, "Data"));
+                if (te.get("Id") instanceof String id) teData.putIfAbsent("id", id);
+            }
+            plan.blockEntity(at[0], at[1], at[2], teData);
+        }
         Blueprint bp = plan.done(name, "Sponge schematic v" + Math.max(1, version));
         Map<String, Object> meta = Nbt.compound(s, "Metadata");
         if (meta != null && Nbt.string(meta, "ArcWorld") != null) {
@@ -332,6 +374,13 @@ public final class BlueprintLoader {
         Palette palette = st.getPalettes().getFirst();
         for (BlockState bs : palette.getBlocks()) {
             plan.set(bs.getX(), bs.getY(), bs.getZ(), plan.add(bs.getBlockData()));
+            if (bs instanceof org.bukkit.block.TileState) {
+                BlockExtra ex = BlockExtra.fromState(bs);
+                int x = bs.getX(), y = bs.getY(), z = bs.getZ();
+                if (ex != null && x >= 0 && y >= 0 && z >= 0 && x < plan.sx && y < plan.sy && z < plan.sz) {
+                    plan.extras.put((y * plan.sz + z) * plan.sx + x, ex);
+                }
+            }
         }
         return plan.done(name, "structure");
     }
