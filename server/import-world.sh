@@ -78,6 +78,12 @@ mv "$NEW" "$SERVER/world"
 [ -n "$END" ] && mv "$END" "$SERVER/world_the_end" && echo "    (and its End)"
 chown -R minecraft:minecraft "$SERVER/world"*
 
+# The Guide (welcome NPC) remembers where it stood in the old world. Forget
+# that, so it appears at the new world's spawn (its skin is kept). Move it
+# later by standing somewhere and typing /employees greeter here.
+GUIDE="$SERVER/plugins/ArcEmployees/greeter.yml"
+if [ -f "$GUIDE" ]; then sed -i '/^world:/d' "$GUIDE"; echo "    (the Guide moves to the new world's spawn)"; fi
+
 if [ "$WAS_RUNNING" = 1 ]; then
   echo "==> Starting the server"
   systemctl start minecraft

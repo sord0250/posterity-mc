@@ -89,6 +89,8 @@ Worth knowing:
   stored in the world's `level.dat`, not under the player's ID as on a server. Put anything
   you want to keep in a chest first.
 - Blocks and items from **mods** disappear: Paper runs vanilla Minecraft.
+- **The Guide** (the welcome NPC) moves to your world's spawn point. To put it somewhere else,
+  stand there and type `/employees greeter here`; it faces the way you face.
 - Villagers already in the world count as natural, so they can be hired. Kingdoms and NPCs start
   empty.
 - The nightly backup and the automatic updates both leave the world alone: updates only replace
