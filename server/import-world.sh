@@ -27,7 +27,10 @@ command -v unzip >/dev/null || die "unzip is not installed (sudo apt-get install
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 echo "==> Unpacking $ZIP"
-unzip -q "$ZIP" -d "$TMP"
+# Exit code 1 is only a warning, e.g. for a zip made by Windows PowerShell's
+# Compress-Archive, which writes "\" in paths: unzip warns, then unpacks it right.
+rc=0; unzip -q "$ZIP" -d "$TMP" || rc=$?
+[ "$rc" -le 1 ] || die "couldn't unpack $ZIP (unzip exit code $rc)"
 
 # The world is the folder holding level.dat (the shallowest one, if there are several).
 LEVEL="$(find "$TMP" -maxdepth 4 -name level.dat -type f -printf '%d %p\n' | sort -n | head -1 | cut -d' ' -f2-)"
