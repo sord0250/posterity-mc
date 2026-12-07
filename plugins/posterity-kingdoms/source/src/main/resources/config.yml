@@ -5,3 +5,8 @@ currency-symbol: "$"
 
 # What /kingdom flag buy costs, in emeralds.
 flag-emeralds: 3
+
+# How close a new kingdom's Core may be placed to another kingdom's Core, in
+# blocks (measured across the ground; height doesn't count). 0 = no limit.
+# Admins aren't held to it. Kingdoms founded before this was set aren't moved.
+min-distance-between-kingdoms: 300

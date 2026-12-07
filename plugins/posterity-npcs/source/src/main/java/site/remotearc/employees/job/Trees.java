@@ -38,7 +38,8 @@ final class Trees {
             Material.ACACIA_LOG, Material.ACACIA_SAPLING,
             Material.DARK_OAK_LOG, Material.DARK_OAK_SAPLING,
             Material.CHERRY_LOG, Material.CHERRY_SAPLING,
-            Material.PALE_OAK_LOG, Material.PALE_OAK_SAPLING));
+            Material.PALE_OAK_LOG, Material.PALE_OAK_SAPLING,
+            Material.POPLAR_LOG, Material.POPLAR_SAPLING));   // new in 26.3: one log type, orange, red or yellow leaves
 
     private static final int MAX_LOGS = 400;
     private static final int MAX_LEAVES = 2500;

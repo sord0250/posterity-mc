@@ -134,7 +134,7 @@ public final class TradesMenu extends Menu {
                 Material.GOLDEN_APPLE, Material.SLIME_BALL, Material.HONEYCOMB, Material.STRING, Material.WHITE_WOOL, Material.LEATHER,
                 Material.BOOK, Material.PAPER, Material.SUGAR_CANE, Material.WHEAT, Material.HAY_BLOCK, Material.BAMBOO,
                 Material.OAK_LOG, Material.SPRUCE_LOG, Material.BIRCH_LOG, Material.JUNGLE_LOG, Material.ACACIA_LOG, Material.DARK_OAK_LOG,
-                Material.MANGROVE_LOG, Material.CHERRY_LOG);
+                Material.MANGROVE_LOG, Material.CHERRY_LOG, Material.POPLAR_LOG);
     }
 
     static String villagerName(Villager v) {

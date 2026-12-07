@@ -146,8 +146,8 @@ public final class HomeSites {
                 return;
             }
         }
-        BlockPos bed = null, door = null;
-        for (int y = 0; y < o.plan.sy && (bed == null || door == null); y++) {
+        BlockPos bed = null, door = null;   // the door is only remembered, no longer required
+        for (int y = 0; y < o.plan.sy && bed == null; y++) {
             for (int z = 0; z < o.plan.sz; z++) {
                 for (int x = 0; x < o.plan.sx; x++) {
                     int idx = o.cell(x, y, z);
@@ -162,8 +162,8 @@ public final class HomeSites {
                 }
             }
         }
-        if (bed == null || door == null) {
-            Msg.error(p, "That house can't be a home: its " + (bed == null ? "bed" : "door") + " is left out of the build.");
+        if (bed == null) {
+            Msg.error(p, "That house can't be a home: its bed is left out of the build.");
             return;
         }
         // The home is built from its own copy of the house, so changing or removing the
@@ -197,7 +197,7 @@ public final class HomeSites {
         plugin.manager().refreshTickets();   // keeps the site loaded while it's built (see EmployeeManager.refreshTickets)
         plugin.manager().events().add(e.owner, e.name, "Has a home site: " + pd.entry().name() + " at " + b.minX() + " " + b.minY() + " " + b.minZ(), false);
         Msg.send(p, "<green>" + e.name + "'s home will be the " + site.remotearc.employees.gui.Describe.esc(pd.entry().name()) + " here.</green> <gray>" + e.name
-                + " moves in once the bed and door are in and " + plugin.settings().homeFinishedPercent
+                + " moves in once the bed is in with a roof over it, and " + plugin.settings().homeFinishedPercent
                 + "% of it is built. Who builds it?");
         String c = "/employees house " + ref(p, e) + " ";
         p.sendMessage(Msg.parse("<white><click:run_command:'" + c + "preview'>[I'll build it]</click></white>  "
@@ -246,7 +246,7 @@ public final class HomeSites {
     /** Checked by the worker every half minute: how far along the home site is, and whether it's ready to move into. */
     public void check(Employee e) {
         BuildOrder o = e.homeSite;
-        if (o == null || e.siteBed == null || e.siteDoor == null) return;
+        if (o == null || e.siteBed == null) return;
         if (e.house != null && e.house.world.equals(o.world) && e.house.bed.equals(e.siteBed)) return;   // already living there
         World w = Bukkit.getWorld(o.world);
         if (w == null || !w.isChunkLoaded(e.siteBed.x() >> 4, e.siteBed.z() >> 4)) return;
@@ -262,10 +262,10 @@ public final class HomeSites {
         if (e.siteProgress < plugin.settings().homeFinishedPercent) return;
         Block head = House.bedHead(e.siteBed.block(w));
         if (head == null || !BlockPos.of(head).equals(e.siteBed)) return;
-        if (!Tag.DOORS.isTagged(e.siteDoor.block(w).getType())) return;
+        if (!House.roofOver(head)) return;
         Employee taken = plugin.manager().bedOwner(o.world, e.siteBed);
         if (taken != null && taken != e) return;
-        plugin.manager().giveHouse(e, new House(o.world, e.siteBed, e.siteDoor, System.currentTimeMillis()));
+        plugin.manager().giveHouse(e, new House(o.world, e.siteBed, null, System.currentTimeMillis()));
         Player owner = Bukkit.getPlayer(e.owner);
         if (owner != null) {
             Msg.send(owner, "<green>" + e.name + " has moved into their new home!</green> <gray>They're happy again and back to full speed.");

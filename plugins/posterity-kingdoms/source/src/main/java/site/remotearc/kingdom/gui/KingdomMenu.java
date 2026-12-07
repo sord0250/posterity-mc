@@ -37,7 +37,8 @@ public final class KingdomMenu {
 
         List<Dialogs.Button> b = new ArrayList<>();
         if (owner) {
-            b.add(Dialogs.button("<aqua>Add a ruler", "<gray>Puts someone else in charge too: they can also buy NPCs for it.",
+            b.add(Dialogs.button("<aqua>Add a co-ruler", "<gray>Puts someone else in charge too: they can hire NPCs for it and give"
+                    + " orders to all of its NPCs (and you to theirs). They have to accept.",
                     pl -> Prompt.ask(pl, "Which player should help rule " + k.name + "?", name -> {
                 pl.performCommand("kingdom addruler " + name);
                 show(plugin, pl);
@@ -45,7 +46,7 @@ public final class KingdomMenu {
             for (UUID id : new ArrayList<>(k.rulers)) {
                 String n = Bukkit.getOfflinePlayer(id).getName();
                 if (n == null) continue;
-                b.add(Dialogs.button("<red>Remove " + n, "<gray>They keep what they've already bought, but can't rule it any more.", pl -> {
+                b.add(Dialogs.button("<red>Remove " + n, "<gray>They keep their own NPCs, but can't rule it or give orders to its other NPCs any more.", pl -> {
                     pl.performCommand("kingdom removeruler " + n);
                     show(plugin, pl);
                 }));
@@ -70,6 +71,8 @@ public final class KingdomMenu {
             b.add(Dialogs.button("<aqua>NPC hangout spots", "<gray>Name areas where your off-duty NPCs gather instead of"
                     + " loitering at their own post. See, add or remove them.", pl -> pl.performCommand("employees hangouts")));
         }
+        b.add(Dialogs.button("<white>All kingdoms", "<gray>Every kingdom on the server, nearest first, with directions.",
+                pl -> KingdomListMenu.show(plugin, pl, 0)));
         if (owner || admin) {
             String rulerNote = k.rulers.isEmpty() ? "" : ", and " + k.rulers.size() + " ruler(s) lose their place in it";
             b.add(Dialogs.button("<red>Disband " + k.name, "<gray>Its Core stops being claimed (anyone can claim that spot, or"
@@ -103,6 +106,8 @@ public final class KingdomMenu {
             pl.performCommand("kingdom core " + name);
             show(plugin, pl);
         })));
+        b.add(Dialogs.button("<white>All kingdoms", "<gray>Every kingdom on the server, nearest first, with directions.",
+                pl -> KingdomListMenu.show(plugin, pl, 0)));
         Dialogs.show(plugin, p, "<gold>No kingdom yet", lines, b, 1, Dialogs.close("Done"));
     }
 

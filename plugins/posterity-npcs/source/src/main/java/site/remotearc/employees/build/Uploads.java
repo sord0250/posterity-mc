@@ -261,7 +261,7 @@ public final class Uploads {
 
     /**
      * An uploaded house (already filed in the blueprints folder as {@code saved}):
-     * checked that it loads and has a bed and a door, then moved into the
+     * checked that it loads and has a bed, then moved into the
      * catalog or the player's own houses. Main thread.
      */
     private void house(Ticket t, CommandSender to, String uploaded, String saved) {
@@ -272,7 +272,7 @@ public final class Uploads {
             if (problem != null) {
                 deleteTree(src);
                 Msg.error(to, "Upload " + uploaded + " can't be an NPC home: " + problem + ".");
-                report(t, uploaded, false, "Not added: " + problem + ". Every NPC home needs a bed and a door.");
+                report(t, uploaded, false, "Not added: " + problem + ". Every NPC home needs a bed.");
                 return;
             }
             String base = saved.substring(0, saved.lastIndexOf('.'));

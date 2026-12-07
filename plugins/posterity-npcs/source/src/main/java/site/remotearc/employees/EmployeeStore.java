@@ -120,7 +120,8 @@ final class EmployeeStore {
         if (e.homeSite != null) {
             try {
                 e.siteBed = BlockPos.parse(s.getString("home-site-bed"));
-                e.siteDoor = BlockPos.parse(s.getString("home-site-door"));
+                String door = s.getString("home-site-door");
+                e.siteDoor = door == null ? null : BlockPos.parse(door);
                 e.siteBlocks = Math.max(1, s.getInt("home-site-blocks", 1));
                 e.selfBuild = s.getBoolean("home-self-build");
                 e.siteArea = WorkArea.load(s.getConfigurationSection("home-site-area"));
@@ -311,10 +312,10 @@ final class EmployeeStore {
             if (e.villagerType != null) s.set("villager-type", e.villagerType);
             if (e.personality != null) s.set("personality", e.personality.name());
             if (e.house != null) s.set("house", e.house.save());
-            if (e.homeSite != null && e.siteBed != null && e.siteDoor != null) {
+            if (e.homeSite != null && e.siteBed != null) {
                 e.homeSite.save(s.createSection("home-site"));
                 s.set("home-site-bed", e.siteBed.toString());
-                s.set("home-site-door", e.siteDoor.toString());
+                if (e.siteDoor != null) s.set("home-site-door", e.siteDoor.toString());
                 s.set("home-site-blocks", e.siteBlocks);
                 if (e.selfBuild) s.set("home-self-build", true);
                 if (e.siteArea != null) e.siteArea.save(s.createSection("home-site-area"));

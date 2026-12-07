@@ -19,6 +19,11 @@ import java.util.logging.Level;
  * a manager can do everything the owner can with them (settings, routes,
  * builds, pausing, firing), while wages and hire costs stay on the owner's
  * balance. Kept in managers.yml.
+ *
+ * Players who rule the same kingdom (its owner and the co-rulers added with
+ * /kingdom addruler) manage each other's employees the same way, without a
+ * /employees trust: a kingdom's NPCs are shared. That follows the kingdom as
+ * it changes, so it isn't stored here.
  */
 public final class Managers {
 
@@ -34,18 +39,28 @@ public final class Managers {
 
     public boolean trusts(UUID owner, UUID player) {
         Set<UUID> s = byOwner.get(owner);
-        return s != null && s.contains(player);
+        return (s != null && s.contains(player)) || sameKingdom(owner, player);
+    }
+
+    /** Both rule the same kingdom (as its owner or a co-ruler). */
+    public boolean sameKingdom(UUID a, UUID b) {
+        if (a.equals(b)) return false;
+        UUID ka = plugin.kingdomBridge().kingdomOwnerOf(a);
+        return ka != null && ka.equals(plugin.kingdomBridge().kingdomOwnerOf(b));
     }
 
     public Set<UUID> of(UUID owner) {
         return byOwner.getOrDefault(owner, Set.of());
     }
 
-    /** Owners who let this player manage their employees. */
+    /** Owners who let this player manage their employees, and the others in their kingdom who have employees. */
     public List<UUID> ownersFor(UUID player) {
-        List<UUID> out = new ArrayList<>();
+        Set<UUID> out = new LinkedHashSet<>();
         for (Map.Entry<UUID, Set<UUID>> e : byOwner.entrySet()) if (e.getValue().contains(player)) out.add(e.getKey());
-        return out;
+        for (Employee e : plugin.manager().all()) {
+            if (!out.contains(e.owner) && sameKingdom(e.owner, player)) out.add(e.owner);
+        }
+        return new ArrayList<>(out);
     }
 
     public boolean add(UUID owner, UUID player) {

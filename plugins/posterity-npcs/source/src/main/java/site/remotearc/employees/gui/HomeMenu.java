@@ -42,9 +42,10 @@ public final class HomeMenu extends Menu {
         if (!plugin.manager().all().contains(e)) return;
         List<String> lines = new ArrayList<>();
         lines.add(HomeSites.describe(plugin, e));
-        lines.add("<gray>Pick a house below and it's placed where you stand, as ghost blocks you can turn and move."
-                + " Once it's built, " + e.name + " moves in.\n<dark_gray>Built it by hand already? Look at its bed and use"
-                + " /employees house " + e.name + ".");
+        lines.add("<white>Have a bed with a roof over it? Look at the bed and type <gold>/employees house " + e.name
+                + "</gold></white><white>. That's all a home needs.");
+        lines.add("<gray>Or pick a house below: it's placed where you stand, as ghost blocks you can turn and move."
+                + " Once it's built, " + e.name + " moves in.");
 
         List<Dialogs.Button> b = new ArrayList<>();
         List<java.io.File> own = plugin.homeCatalog().personal(e.owner);
@@ -53,7 +54,7 @@ public final class HomeMenu extends Menu {
         b.add(Dialogs.button(mine ? "<green>My houses (" + own.size() + ") (showing)" : "<white>My houses (" + own.size() + ")",
                 "<gray>Houses you uploaded yourself. Only you see them.", pl -> new HomeMenu(plugin, e, back, 0, true).open(pl)));
         b.add(Dialogs.button("<aqua>Upload your own house", "<gray>From your computer: a .schem, .litematic, .nbt or .schematic"
-                + " file with a bed and a door.", pl -> {
+                + " file with a bed in it.", pl -> {
             if (!pl.getUniqueId().equals(e.owner)) {
                 pl.sendMessage(Component.text("Only " + e.ownerName() + " can add houses to their own list.", NamedTextColor.RED));
                 return;

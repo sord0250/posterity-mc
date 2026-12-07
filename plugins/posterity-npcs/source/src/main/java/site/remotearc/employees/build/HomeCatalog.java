@@ -159,17 +159,12 @@ public final class HomeCatalog {
         return f != null && Files.deleteIfExists(f.toPath());
     }
 
-    /** What's wrong with a blueprint as a home (no bed, no door), or null if it will do. */
+    /** What's wrong with a blueprint as a home (no bed), or null if it will do. Its roof is checked once it's built. */
     public static String problem(Blueprint bp) {
-        boolean bed = false, door = false;
         for (BlockData d : bp.palette) {
-            bed |= Tag.BEDS.isTagged(d.getMaterial());
-            door |= Tag.DOORS.isTagged(d.getMaterial());
+            if (Tag.BEDS.isTagged(d.getMaterial())) return null;
         }
-        if (!bed && !door) return "it has no bed and no door";
-        if (!bed) return "it has no bed";
-        if (!door) return "it has no door";
-        return null;
+        return "it has no bed";
     }
 
     /** The blueprint name a catalog house is loaded by (see Blueprints.HOMES). */

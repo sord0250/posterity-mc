@@ -24,7 +24,7 @@ personalities:
 # Homes. Every employee needs one: without a home they're unhappy and work
 # slower. /employees house <name> (or Home in their menu) picks a house from
 # the NPC Homes catalog and places it where you stand; once it's built they
-# move in. Or look at a bed you built (with a door within 8 blocks) and run
+# move in. Or look at a bed you built (with a roof over it) and run
 # /employees house <name>. Breaking the bed makes them homeless again.
 # Admins fill the catalog with /employees homes add <blueprint> <id> [name];
 # the files go to plugins/ArcEmployees/blueprints/homes/.
@@ -32,7 +32,7 @@ homes:
   enabled: true
   # Work speed while homeless (0.75 = 75% of normal).
   homeless-work-speed: 0.75
-  # How much of a home site must be built (bed and door included) to move in.
+  # How much of a home site must be built (the bed included, with a roof over it) to move in.
   finished-percent: 90
   # An employee building its own home (/employees house <name> self on) takes a
   # one-minute break to work on it this often, and also works on it whenever

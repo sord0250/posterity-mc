@@ -71,6 +71,10 @@ The test server lets you hire villagers from **spawn eggs**, which the real serv
 - [ ] `/kingdom claim Testland`: the block you stand on becomes the **Core**, and **2 settler villagers**
       appear next to you.
 - [ ] `/kingdom info`: shows owner, rulers and Core location.
+- [ ] `/kingdom list` (or **All kingdoms** in `/kingdom`): every kingdom nearest first; click one for its rulers,
+      Core, distance and direction, and **Guide me there**.
+- [ ] A second Core within 300 blocks of another kingdom's is refused (admins/ops are exempt, so test it
+      without op, or trust the message).
 - [ ] Hold a banner (make a patterned one on a loom), then `/kingdom flag set`, then `/kingdom flag buy`
       with 3 emeralds in your inventory: you get a copy of the flag.
 - [ ] **Shared kingdom** (needs a second account, such as a friend joining `localhost` on your LAN with
@@ -123,8 +127,8 @@ Pick any NPC and check the things all of them share:
 - [ ] **Home:** `/emp house <name>`. Pick *Tiny Cabin*; ghost blocks appear where you stand (Turn 90°,
       Move here, **Build it here**). Then either build over the ghosts yourself, or
       `/emp house <name> self on` (put the materials in its supply chest) to have it build its own house
-      on breaks. At 90% done, with the bed and door in, it moves in and the "unhappy: no home" goes away.
-      Or the quick way: place a bed with a door within 8 blocks, look at the bed, `/emp house <name>`.
+      on breaks. At 90% done, with the bed in under a roof, it moves in and the "unhappy: no home" goes away.
+      Or the quick way: place a bed under a roof (no door needed), look at the bed, `/emp house <name>`.
 - [ ] **Homeless = slower:** before it has a home, its label says *unhappy: no home*.
 - [ ] **Working day:** `time set 13000` (evening): it relaxes. `time set 18000` (night): it walks to its
       bed and sleeps. `time set 1000`: back to work.

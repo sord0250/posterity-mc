@@ -72,7 +72,12 @@ final class EmployeesCommand implements TabExecutor {
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
-            case "help" -> help(s, label);
+            case "help", "?" -> {
+                JobType job = args.length > 1 ? JobType.parse(args[1]) : null;
+                if (args.length > 1 && job == null) Msg.error(s, "There is no <white><job></white> job. Jobs: " + EmployeeManager.jobKeyList(), Msg.p("job", args[1]));
+                else if (job != null) jobHelp(s, label, job);
+                else help(s, label);
+            }
             case "hire" -> hire(s, args);
             case "list" -> list(s);
             case "jobs" -> jobs(s);
@@ -552,6 +557,7 @@ final class EmployeesCommand implements TabExecutor {
     private void help(CommandSender s, String label) {
         String c = "<white>/" + label;
         Msg.send(s, "<gold>Employees</gold> <gray>work for you in return for food from their pantry and a home.");
+        s.sendMessage(Msg.parse(c + " help \\<job></white> <gray>- just the commands for one job (" + EmployeeManager.jobKeyList() + ")"));
         s.sendMessage(Msg.parse(c + "</white> <gray>- open your employees menu"));
         s.sendMessage(Msg.parse(c + " hire \\<job> [name]</white> <gray>- hire the villager you're looking at (or shift-right-click one)"
                 + (plugin.settings().villagersOnly ? "" : "; with no villager, someone where you stand") + " (" + EmployeeManager.jobKeyList() + ")"));
@@ -592,6 +598,83 @@ final class EmployeesCommand implements TabExecutor {
             s.sendMessage(Msg.parse(c + " greeter here | skin ...</white> <gray>- admins: move the Guide (the welcome NPC) to where"
                     + " you're standing, or give it a different look (same options as /" + label + " skin)"));
         }
+    }
+
+    /** /employees help <job>: what one job does, what it needs, and the commands just for it. */
+    private void jobHelp(CommandSender s, String label, JobType t) {
+        String c = "<white>/" + label;
+        String asks = HireCost.describe(HireCost.of(plugin, s instanceof Player p ? p.getUniqueId() : new UUID(0, 0), t));
+        Msg.send(s, "<gold>" + t.display() + "</gold> <gray>- " + t.description());
+        s.sendMessage(Msg.parse("<gray>Hire one: look at a villager and type " + c + " hire " + t.key() + " [name]</white> (asks for " + asks + ")."));
+        List<String> lines = new ArrayList<>();
+        String area = c + " area \\<name> worldedit | radius \\<r> | pos1 | pos2 | show</white> <gray>- ";
+        String storage = c + " storage \\<name> vc \\<n> | chest | backpack</white> <gray>- ";
+        String supply = c + " supply \\<name> add \\<chest number> | add chest | remove \\<n> | remove chest | team on|off</white> <gray>- ";
+        String filter = c + " filter \\<name> add|remove \\<block...> | clear | reset</white> <gray>- ";
+        switch (t) {
+            case LUMBERJACK -> {
+                lines.add(area + "the trees it farms (trunks a little above or below the area on a slope count too)");
+                lines.add("<gray>Saplings: it replants from what the leaves drop, and plants new rows on open ground in its area."
+                        + " Give it more by putting saplings in its backpack (its menu) or in your employees' chests.");
+                lines.add(storage + "where the logs, sticks and apples go");
+                lines.add(c + " zone \\<name> add</white> <gray>- trees it must leave alone (your WorldEdit selection)");
+            }
+            case FARMER -> {
+                lines.add(area + "the fields it harvests and replants");
+                lines.add(storage + "where the harvest goes");
+                lines.add(c + " zone \\<name> add</white> <gray>- a patch it leaves alone, like your own garden (WorldEdit selection)");
+            }
+            case MINER -> {
+                lines.add(filter + "the ores and blocks it looks for");
+                lines.add(c + " roam \\<name> on | off | back</white> <gray>- move on to fresh ground when its area is mined out (back: return to where it started)");
+                lines.add(area + "where it digs; " + c + " area \\<name> bedrock</white> <gray>reaches down to bedrock");
+                lines.add(storage + "where the ores go");
+            }
+            case QUARRY -> {
+                lines.add(area + "the hole it digs (set by clicking two corners, then scroll to pick how deep)");
+                lines.add(c + " area \\<name> bedrock</white> <gray>- dig all the way down to bedrock");
+                lines.add(filter + "blocks it throws away instead of keeping");
+                lines.add(storage + "where everything else goes");
+            }
+            case BUILDER -> {
+                lines.add(c + " build \\<name> \\<blueprint></white> <gray>- pick what to build, then <white>/" + label + " build \\<name> ...</white>:");
+                lines.add("<white>  preview | rotate [90|180|270] | flip | move | shift \\<direction> [blocks] | start | materials | cancel</white>");
+                lines.add("<white>  swap \\<block> \\<new block | none> | skip | pick | info | menu</white> <gray>- change or leave out blocks, see progress");
+                lines.add(c + " blueprints [upload | download \\<link> | save \\<name>]</white> <gray>- add schematics it can build (save: your WorldEdit selection)");
+                lines.add(supply + "the chests it takes materials from");
+                lines.add(c + " repair \\<name> on | off | snapshot | status</white> <gray>- keep a finished build (or your WorldEdit selection) repaired");
+                lines.add(c + " house \\<other employee> builder</white> <gray>- build another employee's new home");
+            }
+            case SMELTER -> {
+                lines.add(filter + "what it smelts");
+                lines.add(supply + "the chests it takes ore and fuel from");
+                lines.add(storage + "where the smelted items go");
+            }
+            case RANCHER -> {
+                lines.add(c + " herd \\<name> \\<size></white> <gray>- how many of each animal it keeps; it breeds up to that and culls the extra");
+                lines.add(area + "its pens");
+                lines.add(supply + "the chests it takes feed from");
+                lines.add(storage + "where the meat, wool, eggs and feathers go (and milk, given empty buckets)");
+            }
+            case BODYGUARD -> {
+                lines.add(c + " follow \\<name></white> <gray>- it follows you around and fights hostile mobs that come near you · <white>/" + label
+                        + " stay \\<name></white> <gray>- it guards its area instead");
+                lines.add(area + "the area it guards while staying");
+                lines.add("<gray>Armour and a better sword help: put them in its backpack (its menu).");
+            }
+            case TRADER -> {
+                lines.add(c + " trades \\<name></white> <gray>- its trades");
+                lines.add(c + " craft \\<name> on | off | never add|remove \\<item></white> <gray>- whether it crafts what it trades, and what never to craft");
+                lines.add(c + " stalls \\<name> add | show | job | want | reroll | remove | move | list</white> <gray>- the villager stalls it runs");
+            }
+            case COURIER -> {
+                lines.add(c + " route \\<name> add \\<from> \\<to> [items...] [keep \\<n>] [stock \\<n>]</white> <gray>- what it carries, from where to where");
+                lines.add(c + " route \\<name> remove \\<n> | clear</white> <gray>- take a route away, or all of them");
+            }
+        }
+        for (String l : lines) s.sendMessage(Msg.parse(l));
+        s.sendMessage(Msg.parse("<dark_gray>Every job: " + c + " help</white><dark_gray> for the commands they all share (pantry, zone, rename, pause, fire...),"
+                + " or right-click the NPC for its menu."));
     }
 
     // ── hiring ────────────────────────────────────────────────────────────
@@ -672,7 +755,7 @@ final class EmployeesCommand implements TabExecutor {
         Msg.send(p, hiredLine);
         if (plugin.manager().homeless(e)) {
             p.sendMessage(Msg.parse("<gold>" + e.name + " has no home yet</gold><gray>, so they're unhappy and work at "
-                    + percent(plugin.settings().homelessWorkSpeed) + " speed. Give them one: look at a bed with a door near it and run"
+                    + percent(plugin.settings().homelessWorkSpeed) + " speed. Give them one: look at a bed with a roof over it and run"
                     + " <white>/employees house " + e.name + "</white>."));
         }
         if (e.personality != null && plugin.settings().personalitiesEnabled) {
@@ -770,7 +853,7 @@ final class EmployeesCommand implements TabExecutor {
     // ── looks ─────────────────────────────────────────────────────────────
 
     /**
-     * /employees house <name>: gives the employee the bed you're looking at (with a door near it) as its home.
+     * /employees house <name>: gives the employee the bed you're looking at (with a roof over it) as its home.
      * /employees house <name> clear: takes its home away again.
      */
     private void house(CommandSender s, Employee e, String label, String[] args) {
@@ -883,14 +966,13 @@ final class EmployeesCommand implements TabExecutor {
             Msg.error(s, "That bed already belongs to " + taken.name + ".");
             return;
         }
-        Block door = House.doorNear(head);
-        if (door == null) {
-            Msg.error(s, "A home needs a door: put one within " + House.DOOR_RANGE + " blocks of the bed.");
+        if (!House.roofOver(head)) {
+            Msg.error(s, "A home needs a roof: put something solid over the bed (leaves don't count).");
             return;
         }
         boolean wasHomeless = e.house == null;
         if (e.homeSite != null) plugin.homeSites().clear(e);   // a home by hand instead of the planned one
-        mgr().giveHouse(e, new House(head.getWorld().getName(), bed, BlockPos.of(door), System.currentTimeMillis()));
+        mgr().giveHouse(e, new House(head.getWorld().getName(), bed, null, System.currentTimeMillis()));
         Msg.send(s, "<green>" + e.name + " has a home now: " + e.house.describe() + "."
                 + (wasHomeless ? " They're happy again and back to full speed." : ""));
     }
@@ -933,8 +1015,8 @@ final class EmployeesCommand implements TabExecutor {
             Msg.send(s, "<green>Your upload page is ready: <click:open_url:'" + url + "'><hover:show_text:'<gray>Opens in your browser'>"
                     + "<aqua><u>click here to open it</u></aqua></hover></click><green>.");
             Msg.send(s, catalog
-                    ? "<gray>Houses you drop on it go into the NPC Homes catalog for everyone (each needs a bed and a door). The link works for 15 minutes."
-                    : "<gray>Houses you drop on it are yours alone: pick them in an employee's Home menu under My houses. Each needs a bed and a door."
+                    ? "<gray>Houses you drop on it go into the NPC Homes catalog for everyone (each needs a bed). The link works for 15 minutes."
+                    : "<gray>Houses you drop on it are yours alone: pick them in an employee's Home menu under My houses. Each needs a bed."
                     + " The link works for 15 minutes.");
             return;
         }
@@ -995,7 +1077,7 @@ final class EmployeesCommand implements TabExecutor {
                         }
                         String problem = site.remotearc.employees.build.HomeCatalog.problem(bp);
                         if (problem != null) {
-                            Msg.error(s, "That blueprint can't be a home: " + problem + ". Every NPC home needs a bed and a door.");
+                            Msg.error(s, "That blueprint can't be a home: " + problem + ". Every NPC home needs a bed.");
                             return;
                         }
                         try {
@@ -1613,7 +1695,7 @@ final class EmployeesCommand implements TabExecutor {
             if (s.hasPermission("employees.admin")) out.addAll(ADMIN_SUBS);
         } else if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
-            if (sub.equals("hire")) {
+            if (sub.equals("hire") || sub.equals("help")) {
                 for (JobType t : JobType.values()) out.add(t.key());
             } else if (sub.equals("config") && s.hasPermission("employees.admin")) {
                 for (String k : plugin.getConfig().getKeys(true)) if (!plugin.getConfig().isConfigurationSection(k)) out.add(k);

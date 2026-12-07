@@ -19,7 +19,7 @@ import java.util.UUID;
 /** /kingdom (also /kd, /kingdoms): claiming a kingdom's Core and running it. */
 final class KingdomCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "core", "info", "addruler", "removeruler", "leave", "delete", "flag", "hangouts");
+    private static final List<String> SUBS = List.of("help", "list", "core", "info", "addruler", "removeruler", "leave", "delete", "flag", "hangouts");
     private static final List<String> ADMIN = List.of("money", "reload");
 
     private final PosterityKingdoms plugin;
@@ -49,20 +49,26 @@ final class KingdomCommand implements TabExecutor {
             return true;
         }
         if (!(s instanceof Player p)) {
-            if (!sub.equals("info")) {
-                Msg.error(s, "Players only.");
-                return true;
+            switch (sub) {
+                case "info" -> info(s, args.length > 1 ? kingdoms().get(args[1]) : null);
+                case "list", "all" -> list(s);
+                default -> Msg.error(s, "Players only.");
             }
-            info(s, args.length > 1 ? kingdoms().get(args[1]) : null);
             return true;
         }
         switch (sub) {
             case "help" -> help(p, label);
             case "core", "claim" -> core(p, args);
             case "info" -> {
-                if (args.length > 1) info(p, kingdoms().get(args[1]));
-                else site.remotearc.kingdom.gui.KingdomMenu.show(plugin, p);
+                if (args.length < 2) {
+                    site.remotearc.kingdom.gui.KingdomMenu.show(plugin, p);
+                    return true;
+                }
+                Kingdom k = kingdoms().get(args[1]);
+                if (k == null) Msg.error(p, "No kingdom called " + Msg.esc(args[1]) + ". See them all: /kingdom list");
+                else site.remotearc.kingdom.gui.KingdomListMenu.details(plugin, p, k, 0);
             }
+            case "list", "all", "kingdoms" -> site.remotearc.kingdom.gui.KingdomListMenu.show(plugin, p, 0);
             case "addruler" -> ruler(p, args, true);
             case "removeruler" -> ruler(p, args, false);
             case "acceptruler" -> acceptRuler(p);
@@ -80,10 +86,13 @@ final class KingdomCommand implements TabExecutor {
         String c = "<gold>/" + label;
         s.sendMessage(Msg.parse(c + " core <name></white> <gray>- gives you a Kingdom Core (bedrock) to place; wherever you set it"
                 + " down becomes your kingdom's Core (and can't be broken), and its first two NPCs arrive free to hire (with Posterity NPCs installed)"));
-        s.sendMessage(Msg.parse(c + " info [kingdom]</white> <gray>- bare, or with no kingdom named: your own kingdom's info"
-                + " screen, with buttons for all of the above; named: another kingdom's owner, rulers and Core as plain text"));
-        s.sendMessage(Msg.parse(c + " addruler | removeruler <player></white> <gray>- invite someone else to help rule your"
-                + " kingdom too (they can also buy NPCs for it), or take that back; owner only, and they have to accept"));
+        s.sendMessage(Msg.parse(c + " list</white> <gray>- every kingdom, nearest first: who rules it, where its Core is,"
+                + " and a button that guides you there"));
+        s.sendMessage(Msg.parse(c + " info [kingdom]</white> <gray>- bare: your own kingdom's screen, with buttons for most of"
+                + " this; named: that kingdom's rulers, Core and directions"));
+        s.sendMessage(Msg.parse(c + " addruler | removeruler <player></white> <gray>- invite someone to co-rule your kingdom"
+                + " (they can hire NPCs for it and give orders to all of its NPCs, and you to theirs), or take that back;"
+                + " owner only, and they have to accept"));
         s.sendMessage(Msg.parse(c + " leave</white> <gray>- give up being a ruler of the kingdom you're in"));
         s.sendMessage(Msg.parse(c + " delete [kingdom]</white> <gray>- disband your kingdom (or, for admins, anyone's)"));
         s.sendMessage(Msg.parse(c + " flag set</white> <gray>- make the banner in your hand your kingdom's flag design (owner only)"));
@@ -140,9 +149,18 @@ final class KingdomCommand implements TabExecutor {
                 founder, core, k.name);
     }
 
+    /** The console's /kingdom list: every kingdom as a line of text. */
+    private void list(CommandSender s) {
+        if (kingdoms().all().isEmpty()) {
+            Msg.send(s, "<gray>There are no kingdoms yet.");
+            return;
+        }
+        for (Kingdom k : kingdoms().all()) info(s, k);
+    }
+
     private void info(CommandSender s, Kingdom k) {
         if (k == null) {
-            Msg.error(s, "No such kingdom; stand in one or name one: /kingdom info <kingdom>");
+            Msg.error(s, "No such kingdom. See them all: /kingdom list");
             return;
         }
         s.sendMessage(Msg.parse("<gold><bold>" + Msg.esc(k.name) + "</bold></gold> <gray>· rulers: " + Msg.esc(k.rulerNames())
@@ -201,7 +219,7 @@ final class KingdomCommand implements TabExecutor {
         invites.put(id, new Invite(k.id, System.currentTimeMillis() + INVITE_MS));
         Msg.send(p, "<gray>Invited " + Msg.esc(args[1]) + " to rule " + Msg.esc(k.name) + "; they have 5 minutes to accept.");
         online.sendMessage(Msg.parse("<gold>" + Msg.esc(p.getName()) + "</gold> <gray>wants you to help rule <gold>" + Msg.esc(k.name)
-                + "</gold> too (you could buy NPCs for it). <white><click:run_command:'/kingdom acceptruler'>[Accept]</click></white>"
+                + "</gold> too (you'd hire NPCs for it and give orders to all of its NPCs). <white><click:run_command:'/kingdom acceptruler'>[Accept]</click></white>"
                 + " <dark_gray>(expires in 5 minutes)"));
     }
 

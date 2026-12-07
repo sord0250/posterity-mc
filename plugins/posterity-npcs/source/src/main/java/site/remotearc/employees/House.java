@@ -8,19 +8,16 @@ import org.bukkit.block.BlockFace;
 import site.remotearc.employees.util.BlockPos;
 
 /**
- * An employee's home: its bed (the head half) and its front door. Without one
+ * An employee's home: its bed (the head half), with a roof over it. Without one
  * an employee is homeless: it works, but unhappily and slower
- * ({@code homes.homeless-work-speed}). For now a home is claimed by pointing at
- * a bed with a door near it ({@code /employees house}); building homes from
- * blueprints comes later.
+ * ({@code homes.homeless-work-speed}). A home is claimed by looking at a bed
+ * under a roof ({@code /employees house}), or built from a house blueprint.
  */
 public final class House {
 
-    /** How far from the bed its door may be. */
-    public static final int DOOR_RANGE = 8;
-
     public final String world;
     public final BlockPos bed;
+    /** Its door, for homes from before roofs replaced the door rule; null for newer ones (no longer needed). */
     public final BlockPos door;
     public final long since;
 
@@ -47,14 +44,14 @@ public final class House {
     }
 
     String save() {
-        return world + "|" + bed + "|" + door + "|" + since;
+        return world + "|" + bed + "|" + (door == null ? "" : door) + "|" + since;
     }
 
     static House load(String s) {
         if (s == null || s.isEmpty()) return null;
         try {
             String[] a = s.split("\\|");
-            return new House(a[0], BlockPos.parse(a[1]), BlockPos.parse(a[2]), Long.parseLong(a[3]));
+            return new House(a[0], BlockPos.parse(a[1]), a[2].isEmpty() ? null : BlockPos.parse(a[2]), Long.parseLong(a[3]));
         } catch (RuntimeException ex) {
             return null;
         }
@@ -72,27 +69,19 @@ public final class House {
         return Tag.BEDS.isTagged(head.getType()) ? head : null;
     }
 
-    /** The nearest door to a bed within {@link #DOOR_RANGE}, or null. */
-    public static Block doorNear(Block bed) {
-        Block best = null;
-        double bestD = Double.MAX_VALUE;
-        for (int dx = -DOOR_RANGE; dx <= DOOR_RANGE; dx++) {
-            for (int dy = -3; dy <= 3; dy++) {
-                for (int dz = -DOOR_RANGE; dz <= DOOR_RANGE; dz++) {
-                    Block b = bed.getRelative(dx, dy, dz);
-                    if (!Tag.DOORS.isTagged(b.getType())) continue;
-                    // The bottom half stands for the door.
-                    if (b.getBlockData() instanceof org.bukkit.block.data.Bisected h && h.getHalf() == org.bukkit.block.data.Bisected.Half.TOP) {
-                        b = b.getRelative(BlockFace.DOWN);
-                    }
-                    double d = dx * dx + dy * dy + dz * dz;
-                    if (d < bestD) {
-                        bestD = d;
-                        best = b;
-                    }
-                }
-            }
-        }
-        return best;
+    /**
+     * Something solid over both halves of the bed, however high up: a roof (or
+     * a ceiling, or a floor above). Leaves don't count, so a tree isn't a roof;
+     * glass does.
+     */
+    public static boolean roofOver(Block bedHead) {
+        if (!(bedHead.getBlockData() instanceof org.bukkit.block.data.type.Bed bed)) return false;
+        Block foot = bedHead.getRelative(bed.getFacing().getOppositeFace());
+        return covered(bedHead) && covered(foot);
+    }
+
+    private static boolean covered(Block b) {
+        int top = b.getWorld().getHighestBlockYAt(b.getX(), b.getZ(), org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        return top > b.getY();
     }
 }

@@ -59,7 +59,8 @@ speed of a survival player with the same tool.
    [chest groups](#chest-groups)). Open it from their menu.
 4. Right-click an employee, or use `/emp`, to manage them.
 
-`/emp` is short for `/employees`; `/staff` and `/arcemployees` work too. `/emp help` lists commands.
+`/emp` is short for `/employees`; `/staff` and `/arcemployees` work too. `/emp help` lists commands;
+`/emp help <job>` (e.g. `/emp help lumberjack`) shows just the commands for that job.
 
 ### Hiring villagers
 
@@ -271,7 +272,7 @@ at 75% speed (`homes.homeless-work-speed`). Their label says "homeless" and thei
 **From the NPC Homes catalog:** the **Home** button in their menu (or `/emp house <name>`) lists the
 catalog's houses. Click one and it's placed where you stand as ghost blocks; **[Turn 90°]**,
 **[Move here]**, then **[Build it here]**. It must be on land you may build on and not overlap
-another employee's home. Build it following the ghosts: once the bed and door are in and
+another employee's home. Build it following the ghosts: once the bed is in with a roof over it and
 `homes.finished-percent` (90%) of it is built, they move in by themselves. The menu shows how far
 along it is.
 
@@ -288,7 +289,8 @@ along it is.
   `homes.finished-percent` and keep going until the last block is on, then stop by themselves.
   Their home site is kept loaded while they build it.
 
-**By hand:** build a bed with a door within 8 blocks, look at the bed and run `/emp house <name>`.
+**By hand:** put a bed under a roof (anything solid over it; leaves don't count), look at the bed
+and run `/emp house <name>`. No door is needed.
 
 One bed per employee. Breaking the bed makes them homeless again; `/emp house <name> clear` (or
 **Move out** in the Home menu) moves them out. Turn it all off with `homes.enabled: false`.
@@ -297,7 +299,7 @@ Each placed home is built from its own copy of the house's file (`blueprints/hom
 changing or removing the catalog house later doesn't affect homes already placed.
 
 **Your own houses:** `/emp homes upload` (or **Upload your own house** in the Home menu) gives
-you a link to an upload page; drop house files on it (each needs a bed and a door). They're yours
+you a link to an upload page; drop house files on it (each needs a bed). They're yours
 alone: they show under **My houses** in your employees' Home menus. `/emp homes mine` lists them,
 `/emp homes forget <name>` deletes one; up to 20 each. They're kept in
 `blueprints/homes/players/`.
@@ -309,7 +311,7 @@ outside site instead. `/emp blueprints upload` uses the same page for ordinary b
 
 **The catalog (admins):** `/emp homes upload catalog` gives an upload page whose houses go straight into the catalog;
 `/emp homes add <blueprint> <id> [name]` copies a blueprint from the
-blueprints folder into `blueprints/homes/` (it must have a bed and a door);
+blueprints folder into `blueprints/homes/` (it must have a bed);
 `/emp homes icon|style|describe|rename <id> ...` dress it up; `/emp homes remove <id>`;
 `/emp homes list`. It's saved in `blueprints/homes/homes.yml`; house files dropped into that folder
 by hand are listed too.
@@ -789,6 +791,10 @@ It eats while it works, so keep its pantry stocked.
 routes, builds, selling and zones, pause, move or fire them. They open your list with `/emp manage <you>` (or **Friends' employees** in their own `/emp`
 menu), and can use any of your employees' names in commands (`/emp area YourName:Ned show`, or just
 `Ned` if they have no employee called that). `/emp trust` lists who can; `/emp untrust <player>` stops it.
+
+**Kingdoms (with Posterity Kingdoms):** everyone who rules the same kingdom (its owner and the co-rulers
+added with `/kingdom addruler`) manages each other's employees this way automatically, no `/emp trust`
+needed. A co-ruler who leaves or is removed loses it again.
 
 ---
 

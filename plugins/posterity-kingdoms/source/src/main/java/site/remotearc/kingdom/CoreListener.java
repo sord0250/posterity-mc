@@ -83,6 +83,21 @@ final class CoreListener implements Listener {
             return;
         }
         Location at = ev.getBlock().getLocation();
+        int min = plugin.settings().minCoreDistance;
+        if (min > 0 && !p.hasPermission("posteritykingdoms.admin")) {
+            for (Kingdom other : kingdoms.all()) {
+                if (!other.world.equals(at.getWorld().getName())) continue;
+                double dx = other.coreX - at.getBlockX(), dz = other.coreZ - at.getBlockZ();
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d < min) {
+                    ev.setCancelled(true);
+                    Msg.error(p, "Too close to " + Msg.esc(other.name) + " (its Core is " + Math.round(d) + " blocks away). Kingdoms need to be"
+                            + " at least " + min + " blocks apart: go " + (min - (int) d) + "+ blocks further and place it there. See where"
+                            + " every kingdom is with /kingdom list.");
+                    return;
+                }
+            }
+        }
         Kingdom k = new Kingdom(name, p.getUniqueId(), at);
         kingdoms.found(k);
         Msg.send(p, "<green>" + Msg.esc(k.name) + "</green> founded! This bedrock is its Core, right here: " + k.coreX + ", " + k.coreY + ", " + k.coreZ

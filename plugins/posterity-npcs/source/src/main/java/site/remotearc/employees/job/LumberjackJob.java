@@ -31,15 +31,25 @@ final class LumberjackJob implements Job {
     private boolean firstPassDone;
     private List<BlockPos> basesNow;
     private static final int COLUMNS_PER_STEP = 200;
+    /**
+     * How much further up and down than its work area it looks for trunks and
+     * open ground. An area set on a hillside only reaches a few blocks above and
+     * below where it was set, so trees standing lower or higher on the slope
+     * were never found (and blocked the ground it would plant on): it walked
+     * around idle with saplings in its backpack.
+     */
+    private static final int SLOPE = 16;
 
     @Override
     public Task next(Worker w) {
-        WorkArea a = w.e.area;
+        WorkArea set = w.e.area;
         World world = w.world();
-        if (a == null || !a.world().equals(world.getName())) {
+        if (set == null || !set.world().equals(world.getName())) {
             idle = "No work area in this world";
             return null;
         }
+        WorkArea a = new WorkArea(set.world(), set.minX(), Math.max(world.getMinHeight() + 1, set.minY() - SLOPE), set.minZ(),
+                set.maxX(), Math.min(world.getMaxHeight() - 1, set.maxY() + SLOPE), set.maxZ());
         scanStep(w, world, a);
         bases.removeIf(p -> !w.mayWork(p));
         w.e.spots.keySet().removeIf(p -> !w.mayWork(p));
@@ -137,7 +147,8 @@ final class LumberjackJob implements Job {
 
     /** Saplings that grow from a single one; dark and pale oak need four in a square. */
     private static final java.util.Set<Material> SINGLE = java.util.EnumSet.of(Material.OAK_SAPLING, Material.BIRCH_SAPLING,
-            Material.SPRUCE_SAPLING, Material.JUNGLE_SAPLING, Material.ACACIA_SAPLING, Material.CHERRY_SAPLING);
+            Material.SPRUCE_SAPLING, Material.JUNGLE_SAPLING, Material.ACACIA_SAPLING, Material.CHERRY_SAPLING,
+            Material.POPLAR_SAPLING);
     private static final java.util.Set<Material> SQUARE = java.util.EnumSet.of(Material.DARK_OAK_SAPLING, Material.PALE_OAK_SAPLING);
 
     /**
