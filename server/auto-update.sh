@@ -56,15 +56,30 @@ players_online() {
   echo 99
 }
 
+# The monitor (install-monitor.sh) runs from a copy in $BASE/monitor/app. Keep
+# that copy current and restart only the monitor, never Minecraft, for it.
+update_monitor() {
+  local app="$BASE/monitor/app" f changed=0
+  [ -d "$app" ] || return 0
+  for f in monitor.py dashboard.html; do
+    if ! cmp -s "$REPO/server/monitor/$f" "$app/$f"; then
+      install -m 644 "$REPO/server/monitor/$f" "$app/$f" && changed=1
+    fi
+  done
+  [ "$changed" = 1 ] && systemctl try-restart posterity-monitor && echo "Updated the monitor."
+  return 0
+}
+
 git_ fetch -q origin "$BRANCH"
 HERE=$(git_ rev-parse HEAD)
 THERE=$(git_ rev-parse "origin/$BRANCH")
 [ "$HERE" = "$THERE" ] && exit 0
 SHORT=${THERE:0:7}
 
-if git_ diff --quiet "$HERE" "$THERE" -- plugins server; then
+if git_ diff --quiet "$HERE" "$THERE" -- plugins server ':(exclude)server/monitor' ':(exclude)server/install-monitor.sh' ':(exclude)server/*.md'; then
   git_ merge -q --ff-only "origin/$BRANCH"
   echo "Pulled $SHORT (no plugin or server changes, no restart)."
+  update_monitor
   exit 0
 fi
 
@@ -105,6 +120,7 @@ if ! mc "$REPO/server/build-server.sh" --mode production --dir "$SERVER" --addre
   echo "build-server.sh failed; starting the server with what's there." >&2
 fi
 systemctl start minecraft
+update_monitor
 
 # Pick up a newer copy of this script for next time (rename, so this run isn't disturbed).
 cp "$REPO/server/auto-update.sh" "$BASE/auto-update.sh.new" && chmod 755 "$BASE/auto-update.sh.new" && mv "$BASE/auto-update.sh.new" "$BASE/auto-update.sh"

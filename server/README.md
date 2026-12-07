@@ -51,6 +51,39 @@ player and 6 per kingdom.
    op <your name>
    ```
 
+## Monitoring dashboard
+
+A password-protected web page shows how the VM and the server are doing, live and for the last 7
+days: CPU (including Azure *steal*, which means a burstable VM ran out of CPU credits), memory,
+disk, network, how much of each Minecraft uses, TPS and tick times, players online, "Can't keep
+up!" lag spikes, and why players disconnected. It also measures the ping from your browser to the
+VM, and its report says whether lag came from the server or from the connection.
+
+```bash
+sudo /opt/minecraft/repo/server/install-monitor.sh
+```
+
+It asks for a password, then serves `https://<your address>:8102/`. Open TCP port **8102** in the
+network security group (set *Source* to your own IP if you can). The certificate is self-signed,
+so the browser warns once: choose *Advanced > Continue*. Sign in with any username and your
+password; ten wrong tries lock an address out for 15 minutes.
+
+Rather not open a port? Install it with `--local-only` and reach it through SSH:
+
+```bash
+ssh -L 8102:localhost:8102 azureuser@posterity.eastus.cloudapp.azure.com
+```
+
+then open `http://localhost:8102/` while that SSH session is open.
+
+Worth knowing:
+
+- To read TPS, it types `tps` and `mspt` into the server console once a minute (every 10 seconds
+  while the page is open), so those show up in the console and log.
+- Change the password with `--reset-password`; remove it with `--uninstall`. Its log:
+  `journalctl -u posterity-monitor`.
+- Automatic updates keep it current and restart only the monitor, never Minecraft, for it.
+
 ## Bringing in an existing world
 
 The installer starts the server on a brand-new world. To use a world you already have instead:
