@@ -90,7 +90,7 @@ final class KingdomCommand implements TabExecutor {
         s.sendMessage(Msg.parse(c + " flag buy</white> <gray>- a copy of your kingdom's flag for " + plugin.settings().flagEmeralds + " emeralds"));
         s.sendMessage(Msg.parse(c + " hangouts</white> <gray>- name areas where your off-duty NPCs gather (needs Posterity NPCs)"));
         if (admin(s)) {
-            s.sendMessage(Msg.parse(c + " money <amount></white> <gray>- give yourself money (economy stub, until merchants exist)"));
+            if (plugin.hasEconomy()) s.sendMessage(Msg.parse(c + " money <amount></white> <gray>- give yourself money (economy stub, until merchants exist)"));
             s.sendMessage(Msg.parse(c + " reload</white> <gray>- reload config.yml"));
         }
     }
@@ -266,7 +266,26 @@ final class KingdomCommand implements TabExecutor {
             return;
         }
         kingdoms().disband(k);
-        Msg.send(p, "<gray>" + Msg.esc(k.name) + " disbanded.");
+        breakCore(k);
+        Msg.send(p, "<gray>" + Msg.esc(k.name) + " disbanded. Its Core crumbles away.");
+    }
+
+    /**
+     * A disbanded kingdom's Core crumbles: the bedrock breaks with dust, a crack
+     * and the beacon-off sound, and nothing drops. Left alone if it's no longer
+     * bedrock (or its world is gone).
+     */
+    private static void breakCore(Kingdom k) {
+        Location at = k.coreLocation();
+        if (at == null) return;
+        org.bukkit.block.Block b = at.getBlock();
+        if (b.getType() != org.bukkit.Material.BEDROCK) return;
+        Location mid = b.getLocation().add(0.5, 0.5, 0.5);
+        b.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, mid, 80, 0.35, 0.35, 0.35, b.getBlockData());
+        b.getWorld().spawnParticle(org.bukkit.Particle.LARGE_SMOKE, mid, 12, 0.3, 0.3, 0.3, 0.02);
+        b.getWorld().playSound(mid, org.bukkit.Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.8f);
+        b.getWorld().playSound(mid, org.bukkit.Sound.BLOCK_DEEPSLATE_BREAK, 1f, 0.6f);
+        b.setType(org.bukkit.Material.AIR);
     }
 
     /** Sets the kingdom's flag design from a banner in hand, or buys a copy of the design already set. */
@@ -366,7 +385,7 @@ final class KingdomCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String label, String @NotNull [] args) {
         if (args.length == 1) {
             List<String> opts = new ArrayList<>(SUBS);
-            if (admin(s)) opts.addAll(ADMIN);
+            if (admin(s)) opts.addAll(plugin.hasEconomy() ? ADMIN : List.of("reload"));
             return opts.stream().filter(o -> o.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && List.of("info", "delete").contains(args[0].toLowerCase(Locale.ROOT))) {

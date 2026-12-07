@@ -319,11 +319,20 @@ public final class Distractions {
         return best;
     }
 
+    /**
+     * Someone swimming, or down on the sea floor. Walking over to chat would
+     * follow them under (an NPC was found chatting at the bottom of the ocean).
+     */
+    private static boolean inWater(Entity e) {
+        return e.isInWater() || e.getLocation().getBlock().getType() == Material.WATER;
+    }
+
     private static Entity someoneToChatWith(Worker w) {
         Entity best = null;
         double bestD = 16 * 16;
         for (Employee o : w.plugin().manager().all()) {
-            if (o == w.e || !o.isLoaded() || o.location.getWorld() != w.world() || !inReach(w, o.location.getX(), o.location.getZ())) continue;
+            if (o == w.e || !o.isLoaded() || o.location.getWorld() != w.world() || !inReach(w, o.location.getX(), o.location.getZ())
+                    || inWater(o.entity)) continue;
             double d = o.location.distanceSquared(w.e.location);
             if (d < bestD) {
                 bestD = d;
@@ -331,7 +340,8 @@ public final class Distractions {
             }
         }
         for (Player p : w.world().getPlayers()) {
-            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || !inReach(w, p.getLocation().getX(), p.getLocation().getZ())) continue;
+            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || !inReach(w, p.getLocation().getX(), p.getLocation().getZ())
+                    || inWater(p)) continue;
             double d = p.getLocation().distanceSquared(w.e.location);
             if (d < bestD) {
                 bestD = d;
@@ -713,7 +723,7 @@ public final class Distractions {
 
         @Override
         Result step(Worker w) {
-            if (!mate.isValid() || mate.getWorld() != w.world()) return Result.DONE;
+            if (!mate.isValid() || mate.getWorld() != w.world() || inWater(mate)) return Result.DONE;   // gone for a swim: chat's over
             Location at = mate.getLocation();
             double d2 = at.distanceSquared(w.e.location);
             if (d2 > 24 * 24) return Result.DONE;

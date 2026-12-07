@@ -69,6 +69,9 @@ public final class PosterityKingdoms extends JavaPlugin {
     }
 
     public Economy economy() { return economy; }
+
+    /** True if Vault and an economy plugin are installed (safe to call without Vault: it never touches Vault's classes). */
+    public boolean hasEconomy() { return economy != null; }
     public Settings settings() { return settings; }
     public Kingdoms kingdoms() { return kingdoms; }
 

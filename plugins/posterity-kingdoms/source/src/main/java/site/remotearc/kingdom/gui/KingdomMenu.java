@@ -78,7 +78,7 @@ public final class KingdomMenu {
                 x.performCommand("kingdom delete " + k.name + " confirm");
             }, x -> show(plugin, x)).open(pl)));
         }
-        if (admin) {
+        if (admin && plugin.hasEconomy()) {   // the /kingdom money stub does nothing without an economy plugin
             b.add(Dialogs.button("<gold>Give yourself money", "<gray>Economy stub, until merchants exist.", pl ->
                     Prompt.ask(pl, "How much?", text -> {
                 pl.performCommand("kingdom money " + text);
