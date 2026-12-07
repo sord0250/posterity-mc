@@ -27,13 +27,13 @@ public final class KingdomBridge {
         try {
             kingdomOf = MethodHandles.publicLookup().findStatic(p.getClass(), "kingdomOf",
                     MethodType.methodType(String.class, UUID.class));
-        } catch (ReflectiveOperationException ignored) {
+        } catch (ReflectiveOperationException | LinkageError ignored) {
             kingdomOf = null;
         }
         try {
             kingdomOwnerOf = MethodHandles.publicLookup().findStatic(p.getClass(), "kingdomOwnerOf",
                     MethodType.methodType(UUID.class, UUID.class));
-        } catch (ReflectiveOperationException ignored) {
+        } catch (ReflectiveOperationException | LinkageError ignored) {
             kingdomOwnerOf = null;
         }
     }

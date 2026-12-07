@@ -18,6 +18,11 @@ public final class PosterityKingdoms extends JavaPlugin {
 
     private static PosterityKingdoms instance;
 
+    /** The running plugin, or null while it's disabled. */
+    static PosterityKingdoms instance() {
+        return instance;
+    }
+
     private Economy economy;
     private Settings settings;
     private Kingdoms kingdoms;

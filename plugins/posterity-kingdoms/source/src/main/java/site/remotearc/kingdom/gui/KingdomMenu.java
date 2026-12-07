@@ -108,27 +108,16 @@ public final class KingdomMenu {
 
     /** How many NPCs (ArcEmployees) are tagged with this kingdom, or -1 if that plugin isn't installed. Reached by reflection. */
     private static int employeeCount(String kingdom) {
-        var employees = Bukkit.getPluginManager().getPlugin("ArcEmployees");
-        if (employees == null || !employees.isEnabled()) return -1;
-        try {
-            return (int) employees.getClass().getMethod("employeesInKingdom", String.class).invoke(null, kingdom);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            return -1;
-        }
+        return (int) site.remotearc.kingdom.EmployeesBridge.call("employeesInKingdom", -1,
+                java.lang.invoke.MethodType.methodType(int.class, String.class), kingdom);
     }
 
     private static boolean hasEmployees() {
-        var employees = Bukkit.getPluginManager().getPlugin("ArcEmployees");
-        return employees != null && employees.isEnabled();
+        return site.remotearc.kingdom.EmployeesBridge.present();
     }
 
     private static int maxPerKingdom() {
-        var employees = Bukkit.getPluginManager().getPlugin("ArcEmployees");
-        if (employees == null || !employees.isEnabled()) return 0;
-        try {
-            return (int) employees.getClass().getMethod("maxPerKingdom").invoke(null);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            return 0;
-        }
+        return (int) site.remotearc.kingdom.EmployeesBridge.call("maxPerKingdom", 0,
+                java.lang.invoke.MethodType.methodType(int.class));
     }
 }

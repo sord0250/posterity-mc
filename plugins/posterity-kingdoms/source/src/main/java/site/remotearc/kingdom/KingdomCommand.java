@@ -135,14 +135,9 @@ final class KingdomCommand implements TabExecutor {
      * neither plugin needs the other, and without ArcEmployees nothing happens.
      */
     static void settlers(PosterityKingdoms plugin, UUID founder, Location core, Kingdom k) {
-        var employees = Bukkit.getPluginManager().getPlugin("ArcEmployees");
-        if (employees == null || !employees.isEnabled()) return;
-        try {
-            employees.getClass().getMethod("kingdomFounded", UUID.class, Location.class, String.class)
-                    .invoke(null, founder, core, k.name);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            plugin.getLogger().warning("Couldn't send settlers to the new kingdom " + k.name + " (ArcEmployees): " + ex);
-        }
+        EmployeesBridge.call("kingdomFounded", 0,
+                java.lang.invoke.MethodType.methodType(int.class, UUID.class, Location.class, String.class),
+                founder, core, k.name);
     }
 
     private void info(CommandSender s, Kingdom k) {
