@@ -1,6 +1,7 @@
 package site.remotearc.employees.gui;
 
 import net.kyori.adventure.text.Component;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import site.remotearc.employees.ArcEmployees;
 import site.remotearc.employees.Employee;
@@ -9,8 +10,9 @@ import site.remotearc.employees.util.Msg;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/** Choose where an employee delivers: a /chest number, the chest you look at, or its backpack. */
+/** Choose where an employee delivers: a /chest number, a chest you click or look at, or its backpack. */
 final class StorageMenu extends Menu {
 
     private final Employee e;
@@ -42,6 +44,8 @@ final class StorageMenu extends Menu {
                 run(pl, "storage " + ref(pl, e) + " chest");
                 back.open(pl);
             }));
+            b.add(Dialogs.button("<aqua>Click a chest", "<gray>Then click the chest or barrel " + Describe.esc(e.name) + " should deliver to.",
+                    pl -> ChestPick.ask(pl, "the chest " + e.name + " should deliver to", block -> pick(pl, block))));
             b.add(Dialogs.button("<aqua>Pick a chest from above", "<gray>Leave your body, fly over and click the chest or barrel.",
                     pl -> OutOfBody.start(plugin, pl, e, OutOfBody.Goal.STORAGE)));
         }
@@ -63,5 +67,25 @@ final class StorageMenu extends Menu {
             })));
         }
         Dialogs.show(plugin, p, "<gold>Where " + e.name + " delivers", lines, b, 2, Dialogs.back(pl -> back.open(pl)));
+    }
+
+    /** The chest the player clicked after "Click a chest". */
+    private void pick(Player p, Block b) {
+        if (!plugin.settings().chestsEnabled) {
+            Msg.error(p, "Placed chests are turned off in the config.");
+            return;
+        }
+        if (plugin.manager().byId(e.id) == null) return;   // fired meanwhile
+        if (!p.hasPermission("employees.admin")
+                && !plugin.manager().mayUseChest(e.owner, b.getWorld().getName(), b.getX(), b.getY(), b.getZ())) {
+            Msg.error(p, "Someone else's employees already use that chest.");
+            return;
+        }
+        plugin.manager().setStorage(e, StorageTarget.chest(b));
+        Msg.send(p, "<green>" + e.name + " will carry their work to that " + b.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ') + ".");
+        if (e.area != null && (!e.area.world().equals(b.getWorld().getName()) || !e.area.expand(12, 8).contains(b.getX(), b.getY(), b.getZ()))) {
+            p.sendMessage(Msg.parse("<yellow>That's more than 12 blocks outside the work area; " + e.name + " may not be able to walk to it."));
+        }
+        open(p);
     }
 }
