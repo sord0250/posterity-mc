@@ -498,6 +498,11 @@ public final class Worker {
         }
     }
 
+    /** Why it has nothing to do, while it passes the time at a hangout spot instead; null otherwise. */
+    public String idleWhy() {
+        return task instanceof Distractions.Hangout h && h.label == null ? idleReason() : null;
+    }
+
     private String idleReason() {
         if (backpackFull()) {
             if (storageProblem != null) return "Backpack full, and " + e.storage.describe() + " " + storageProblem;

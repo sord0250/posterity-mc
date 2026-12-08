@@ -33,6 +33,8 @@ public final class EmployeeCard {
         // everything else (food, home, day, work area, progress) is one click away in Details.
         List<String> lines = new ArrayList<>();
         lines.add(Activity.mini(plugin, e));
+        String why = e.worker == null ? null : e.worker.idleWhy();
+        if (why != null) lines.add("<gray>Nothing to do: <white>" + Describe.esc(why));
         lines.add(moodLine(plugin, e));
 
         Menu more = new EmployeeMenu(plugin, e, null);

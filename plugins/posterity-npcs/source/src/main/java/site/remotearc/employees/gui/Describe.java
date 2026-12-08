@@ -44,6 +44,8 @@ public final class Describe {
     public static List<String> lore(ArcEmployees plugin, Employee e) {
         List<String> out = new ArrayList<>();
         out.add("<gray>Now: " + site.remotearc.employees.Activity.mini(plugin, e));
+        String why = e.worker == null ? null : e.worker.idleWhy();
+        if (why != null) out.add("<gray>Nothing to do: <white>" + esc(why));
         if (plugin.settings().homesEnabled) {
             out.add(site.remotearc.employees.HomeSites.describe(plugin, e));
         }

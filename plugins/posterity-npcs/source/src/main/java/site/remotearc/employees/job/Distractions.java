@@ -126,7 +126,7 @@ public final class Distractions {
         Hangouts.Spot spot = Hangouts.find(w);
         if (spot == null) return null;
         Hangout h = new Hangout(spot.at(), spot.label(), ticks(w.random()));
-        h.label = "Nothing to do right now";
+        h.label = null;   // just "Heading to the plaza": its menu says why it has nothing to do
         return h;
     }
 
@@ -415,7 +415,9 @@ public final class Distractions {
 
         @Override
         public String status(Worker w) {
-            return label + ": " + doing(w);
+            String d = doing(w);
+            if (label == null) return d.isEmpty() ? d : Character.toUpperCase(d.charAt(0)) + d.substring(1);
+            return label + ": " + d;
         }
 
         @Override
@@ -799,7 +801,7 @@ public final class Distractions {
         Hangout(Vector to, String what, int length) {
             super(length);
             this.to = to;
-            this.what = what;
+            this.what = what == null || what.isBlank() ? "a hangout spot" : what;
         }
 
         @Override
