@@ -32,6 +32,10 @@ final class LumberjackJob implements Job {
     private boolean firstPassDone;
     private List<BlockPos> basesNow;
     private static final int COLUMNS_PER_STEP = 200;
+    /** Trunk bases found not to be trees (placed logs, bare stumps); cleared each scan pass. */
+    private final java.util.Set<Long> notTrees = new java.util.HashSet<>();
+    /** At most this many candidate trees are measured per call (each is a flood fill). */
+    private static final int MEASURES_PER_STEP = 4;
     /**
      * How much further up and down than its work area it looks for trunks and
      * open ground. An area set on a hillside only reaches a few blocks above and
@@ -56,21 +60,33 @@ final class LumberjackJob implements Job {
         w.e.spots.keySet().removeIf(p -> !w.mayWork(p));
         if (w.settings().lumberAutoPlant && w.cooldownReady("tree-layout", w.e.spots.isEmpty() || wantSaplings ? 100 : 600)) layout(w, world, a);
 
-        BlockPos tree = null;
-        double best = Double.MAX_VALUE;
-        for (BlockPos b : bases) {
-            if (!Trees.SAPLING_FOR_LOG.containsKey(world.getType(b.x(), b.y(), b.z()))) continue;
-            if (w.isUnreachable(b)) continue;
-            double d = b.distanceSq(w.e.location.getX(), w.e.location.getY(), w.e.location.getZ());
-            if (d < best) {
-                best = d;
-                tree = b;
+        // A log on soil isn't always a tree: a log a player placed (or a stump
+        // left without leaves) fails Trees.measure. Check before walking over,
+        // and skip those until the next scan pass; otherwise it picks the same
+        // nearest "tree" every tick, finds nothing to cut, and stands staring at it.
+        for (int tries = 0; tries < MEASURES_PER_STEP; tries++) {
+            BlockPos tree = null;
+            double best = Double.MAX_VALUE;
+            for (BlockPos b : bases) {
+                if (notTrees.contains(b.key())) continue;
+                if (!Trees.SAPLING_FOR_LOG.containsKey(world.getType(b.x(), b.y(), b.z()))) continue;
+                if (w.isUnreachable(b)) continue;
+                double d = b.distanceSq(w.e.location.getX(), w.e.location.getY(), w.e.location.getZ());
+                if (d < best) {
+                    best = d;
+                    tree = b;
+                }
             }
+            if (tree == null) break;
+            if (Trees.measure(world, tree) == null) {
+                notTrees.add(tree.key());
+                continue;
+            }
+            return new FellTreeTask(tree, world.getType(tree.x(), tree.y(), tree.z()) == Material.MANGROVE_LOG);
         }
-        if (tree != null) return new FellTreeTask(tree, world.getType(tree.x(), tree.y(), tree.z()) == Material.MANGROVE_LOG);
 
         BlockPos plant = null;
-        best = Double.MAX_VALUE;
+        double best = Double.MAX_VALUE;
         boolean missingSaplings = false;
         for (Map.Entry<BlockPos, Material> spot : w.e.spots.entrySet()) {
             BlockPos p = spot.getKey();
@@ -123,6 +139,7 @@ final class LumberjackJob implements Job {
         if (x > a.maxX()) {
             Trees.pruneSpots(world, a, w.e.spots);
             bases = basesNow;
+            notTrees.clear();   // look again: leaves may have grown, or the log changed
             scanning = false;
             firstPassDone = true;
         } else {
