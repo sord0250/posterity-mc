@@ -451,7 +451,34 @@ public final class Worker {
             Task t = deliveryTask();
             if (t != null) return t;
         }
+        if (!away && backpackFull() && nowhereToDeliver()) {
+            Task t = ownChest();
+            if (t != null) return t;
+        }
         return idleTask();
+    }
+
+    /** No /chest, no placed chest and nothing to sell: what it carries has nowhere to go. */
+    private boolean nowhereToDeliver() {
+        if (e.storage.kind() == StorageTarget.Kind.CHEST) return false;
+        if (e.storage.kind() == StorageTarget.Kind.VIRTUAL && settings().vcEnabled && plugin.vchests().available()) return false;
+        if (e.selling() && settings().marketEnabled && plugin.market().hasMerchants()) return false;
+        return e.job != JobType.COURIER && Items.countDeliverable(e.backpack, this::reserved) > 0;
+    }
+
+    /**
+     * Full, with nowhere to deliver (on a server without VirtualChests, every new
+     * employee starts out keeping things in its backpack): it puts down a chest of
+     * its own by its home, or, with nothing to make one from, asks its owner for one.
+     */
+    private Task ownChest() {
+        if (!settings().chestsEnabled || !cooldownReady("own-chest", 20 * 30)) return null;
+        Task t = SetUpChestTask.create(this);
+        if (t == null && cooldownReady("own-chest-ask", 20 * 600)) {
+            plugin.manager().notifyOwner(e, "<yellow>" + e.name + "'s backpack is full and they have nowhere to deliver.</yellow> <gray>Give them "
+                    + "a chest: open their menu, choose Storage, then Click a chest.", true);
+        }
+        return t;
     }
 
     private void show(String status, State s) {
@@ -470,7 +497,8 @@ public final class Worker {
 
     private String idleReason() {
         if (backpackFull()) {
-            return storageProblem != null ? "Backpack full, and " + e.storage.describe() + " " + storageProblem : "Backpack full";
+            if (storageProblem != null) return "Backpack full, and " + e.storage.describe() + " " + storageProblem;
+            return nowhereToDeliver() ? "Backpack full, with nowhere to deliver (set Storage in their menu)" : "Backpack full";
         }
         return job.idleStatus(this);
     }
