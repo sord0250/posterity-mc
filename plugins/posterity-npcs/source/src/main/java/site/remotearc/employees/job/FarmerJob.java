@@ -66,28 +66,40 @@ final class FarmerJob implements Job {
         ripe.removeIf(p -> !w.mayWork(p));
         empty.removeIf(p -> !w.mayWork(p));
 
+        boolean missingSeeds = false;
+        List<BlockPos> plantable = new ArrayList<>();
+        Map<Material, Integer> needs = new EnumMap<>(Material.class);
+        for (BlockPos p : empty) {
+            Material crop = cropFor(world, p, w.e.spots);
+            if (crop == null || !world.getType(p.x(), p.y(), p.z()).isAir()) continue;
+            needs.merge(SEED.get(crop), 1, Integer::sum);
+            if (Items.count(w.e.backpack, SEED.get(crop)) == 0) missingSeeds = true;
+            else plantable.add(p);
+        }
+        if (firstPassDone) {
+            seedsNeeded = needs;
+            grown = EnumSet.noneOf(Material.class);
+            grown.addAll(w.e.spots.values());
+        }
+
         BlockPos target = nearest(w, ripe, p -> {
             Block b = p.block(world);
             return isRipe(world, b.getX(), b.getY(), b.getZ(), b.getBlockData());
         });
         if (target != null) return new HarvestTask(target);
 
-        boolean missingSeeds = false;
-        List<BlockPos> plantable = new ArrayList<>();
-        for (BlockPos p : empty) {
-            Material crop = cropFor(world, p, w.e.spots);
-            if (crop == null || !world.getType(p.x(), p.y(), p.z()).isAir()) continue;
-            if (Items.count(w.e.backpack, SEED.get(crop)) == 0) missingSeeds = true;
-            else plantable.add(p);
-        }
         target = nearest(w, plantable, p -> true);
         if (target != null) return new PlantCropsTask(target);
 
         if (missingSeeds && w.cooldownReady("seed-fetch", 20 * 30)) {
+            // Only the kinds its empty farmland is waiting for, and only as many as it will plant:
+            // fetching every kind it had none of pulled carrots, potatoes and cocoa beans out of the chests.
             Map<Material, Integer> avail = site.remotearc.employees.storage.Supply.available(w.plugin(), w.e);
             Map<Material, Integer> want = new EnumMap<>(Material.class);
-            for (Material seed : SEED.values()) {
-                if (Items.count(w.e.backpack, seed) == 0 && avail.getOrDefault(seed, 0) > 0) want.put(seed, Math.min(avail.get(seed), 64));
+            for (Map.Entry<Material, Integer> need : needs.entrySet()) {
+                Material seed = need.getKey();
+                int missing = Math.min(reserve(w, seed), 64) - Items.count(w.e.backpack, seed);
+                if (missing > 0 && avail.getOrDefault(seed, 0) > 0) want.put(seed, Math.min(avail.get(seed), missing));
             }
             Task t = FetchTask.create(w, want, "seeds");
             if (t != null) return t;
@@ -106,6 +118,41 @@ final class FarmerJob implements Job {
     @Override
     public boolean isReserved(Material m) {
         return SEED.containsValue(m);
+    }
+
+    /** Empty farmland waiting for each seed, from the last look round; null until it has looked. */
+    private Map<Material, Integer> seedsNeeded;
+    /** The crops grown in its area (cocoa is never in it: that is replanted from its own harvest). */
+    private Set<Material> grown = EnumSet.noneOf(Material.class);
+    /**
+     * Wheat and beetroot can come up with no seeds, so it keeps a few for
+     * replanting those. Carrots, potatoes, nether wart and cocoa always drop
+     * enough to replant themselves.
+     */
+    private static final Map<Material, Material> SPARE_FOR = Map.of(
+            Material.WHEAT_SEEDS, Material.WHEAT, Material.BEETROOT_SEEDS, Material.BEETROOTS);
+    private static final int SPARE = 4;
+
+    /**
+     * Keeps only the seeds it has somewhere to plant (up to the configured
+     * reserve) and delivers the rest. Carrots, potatoes and cocoa beans are
+     * both seed and harvest, so holding a flat reserve of them meant a small
+     * farm's whole crop stayed in its backpack and never reached the chest.
+     */
+    @Override
+    public int reserve(Worker w, Material m) {
+        if (!isReserved(m)) return 0;
+        int max = w.jobSettings().reserve();
+        if (seedsNeeded == null) return max;   // not looked round yet: keep what it has
+        int keep = seedsNeeded.getOrDefault(m, 0);
+        Material crop = SPARE_FOR.get(m);
+        if (crop != null && grown.contains(crop)) keep += SPARE;
+        return Math.min(max, keep);
+    }
+
+    @Override
+    public void reset(Worker w) {
+        seedsNeeded = null;
     }
 
     private static final Set<Material> PRODUCE = EnumSet.of(

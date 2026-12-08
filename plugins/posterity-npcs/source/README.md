@@ -113,13 +113,19 @@ sapling and keeps the saplings, apples and sticks. **Auto-planting** lays out ne
 grass in rows (3 apart in a row, rows 5 apart: `spacing`, `row-spacing`), preferring single-trunk
 saplings; dark and pale oak are planted as 2x2 squares only when that's all it has. It keeps 64
 saplings of each kind and fetches more from its own or your other employees' chests when it runs out.
-Natural leaves are required to count as a tree, so log buildings are never chopped.
+Natural leaves are required to count as a tree, so log buildings are never chopped. **Mangroves**
+are cut roots and all (the mangrove roots go with the logs, not the muddy roots in the ground) and
+replanted with a propagule on the mud under the trunk, in the water if that's where it stood. It
+plants propagules only where mangroves stood or players planted them, never in new rows.
 
 ### Farmer
 Harvests ripe wheat, carrots, potatoes, beetroot, nether wart, cocoa, sweet berries, melons and
 pumpkins, cuts sugar cane, cactus and bamboo down to the bottom block, and replants from the harvest.
 Empty farmland is replanted with what grew there before (or what its neighbours grow). Seeds come
-from its backpack, then storage.
+from its backpack, then storage. It keeps only the seeds it has empty farmland for (up to `reserve`,
+32 of each, plus 4 spare wheat and beetroot seeds, which can harvest with none) and delivers the
+rest, so carrots, potatoes and cocoa beans reach your chest. It fetches only the kinds and amounts
+its empty farmland is waiting for.
 
 ### Miner
 Explores its area (49x49 from bedrock to 10 above you when hired) for the blocks in its **filter**

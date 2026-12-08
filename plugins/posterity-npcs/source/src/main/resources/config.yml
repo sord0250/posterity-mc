@@ -160,7 +160,9 @@ jobs:
     hire-items: [IRON_HOE]
     tool: IRON_HOE
     work-speed: 1.0
-    # Seeds of each kind kept for replanting instead of delivered.
+    # The most seeds of each kind kept for replanting instead of delivered. It keeps
+    # only as many as its empty farmland needs (plus 4 spare wheat and beetroot
+    # seeds) and delivers the rest: carrots, potatoes and cocoa beans are harvest too.
     reserve: 32
   # Explores caves and hillsides for the blocks in its filter (/employees filter),
   # tunnelling through natural stone and dirt (never builds) inside its area.

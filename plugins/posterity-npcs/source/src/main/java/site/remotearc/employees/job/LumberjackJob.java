@@ -18,7 +18,8 @@ import java.util.Map;
  * Auto tree farm: fells every grown tree in the work area (logs, then its own
  * leaves), replants the trunk's spot(s) with the matching sapling, and keeps a
  * reserve of saplings for that. Saplings players plant in the area become
- * spots the lumberjack keeps replanting.
+ * spots the lumberjack keeps replanting. Mangroves are cut roots and all, and
+ * replanted with a propagule on the mud under them (see {@link Trees}).
  */
 final class LumberjackJob implements Job {
 
@@ -66,14 +67,14 @@ final class LumberjackJob implements Job {
                 tree = b;
             }
         }
-        if (tree != null) return new FellTreeTask(tree);
+        if (tree != null) return new FellTreeTask(tree, world.getType(tree.x(), tree.y(), tree.z()) == Material.MANGROVE_LOG);
 
         BlockPos plant = null;
         best = Double.MAX_VALUE;
         boolean missingSaplings = false;
         for (Map.Entry<BlockPos, Material> spot : w.e.spots.entrySet()) {
             BlockPos p = spot.getKey();
-            if (!Trees.canPlant(world, p)) continue;
+            if (!Trees.canPlant(world, p, spot.getValue())) continue;
             if (Items.count(w.e.backpack, spot.getValue()) == 0) {
                 missingSaplings = true;
                 continue;
@@ -142,7 +143,8 @@ final class LumberjackJob implements Job {
 
     @Override
     public boolean collects(Material m) {
-        return Tag.SAPLINGS.isTagged(m) || Tag.LOGS.isTagged(m) || m == Material.STICK || m == Material.APPLE;
+        return Tag.SAPLINGS.isTagged(m) || Tag.LOGS.isTagged(m) || m == Material.STICK || m == Material.APPLE
+                || m == Material.MANGROVE_ROOTS;
     }
 
     /** Saplings that grow from a single one; dark and pale oak need four in a square. */
@@ -168,7 +170,7 @@ final class LumberjackJob implements Job {
         }
         // Spots that are empty right now use some up (not ones with a sapling or tree on them).
         for (Map.Entry<BlockPos, Material> spot : w.e.spots.entrySet()) {
-            if (Trees.canPlant(world, spot.getKey())) have.computeIfPresent(spot.getValue(), (k, v) -> v - 1);
+            if (Trees.canPlant(world, spot.getKey(), spot.getValue())) have.computeIfPresent(spot.getValue(), (k, v) -> v - 1);
         }
         // Single-trunk kinds first: they fit neat rows; 2x2 kinds only when that's all there is.
         Material sapling = null;
@@ -259,11 +261,12 @@ final class LumberjackJob implements Job {
         Map<Material, Integer> want = new java.util.EnumMap<>(Material.class);
         java.util.Set<Material> needed = new java.util.HashSet<>();
         for (Map.Entry<BlockPos, Material> spot : w.e.spots.entrySet()) {
-            if (Trees.canPlant(w.world(), spot.getKey()) && Items.count(w.e.backpack, spot.getValue()) == 0) needed.add(spot.getValue());
+            if (Trees.canPlant(w.world(), spot.getKey(), spot.getValue()) && Items.count(w.e.backpack, spot.getValue()) == 0) needed.add(spot.getValue());
         }
         for (Map.Entry<Material, Integer> e : avail.entrySet()) {
             Material m = e.getKey();
-            if (!SINGLE.contains(m) && !SQUARE.contains(m)) continue;
+            // Propagules only for mangrove spots: they're never laid out in new rows.
+            if (!SINGLE.contains(m) && !SQUARE.contains(m) && !needed.contains(m)) continue;
             if (!needed.isEmpty() && !needed.contains(m)) continue;
             want.put(m, Math.min(e.getValue(), 64));
         }
@@ -272,10 +275,12 @@ final class LumberjackJob implements Job {
 
     /** Plants a sapling if one is in the backpack. */
     static boolean plant(Worker w, BlockPos p, Material sapling) {
-        if (!Trees.canPlant(w.world(), p)) return false;
+        if (!Trees.canPlant(w.world(), p, sapling)) return false;
         if (Items.take(w.e.backpack, sapling, 1) == 0) return false;
         Block b = p.block(w.world());
-        b.setType(sapling, true);
+        org.bukkit.block.data.BlockData data = sapling.createBlockData();
+        if (Trees.inWater(b) && data instanceof org.bukkit.block.data.Waterlogged wl) wl.setWaterlogged(true);   // a propagule in a swamp
+        b.setBlockData(data, true);
         w.plugin().blockLog().placed(w.e, b);
         w.placeEffect(b);
         w.e.stats.saplingsPlanted++;
@@ -288,15 +293,19 @@ final class LumberjackJob implements Job {
 
         private final BlockPos base;
         private Trees.Tree tree;
-        /** 0 = logs, 1 = leaves, 2 = replanting. */
+        /** 0 = logs, 1 = mangrove roots, 2 = leaves, 3 = replanting. */
         private int phase;
         private int index;
         private int timer;
         /** Ticks the current block takes to break; 0 = not started. */
         private int need;
 
-        FellTreeTask(BlockPos base) {
-            super(new Vector(base.centerX(), base.y(), base.centerZ()), 2.6, 1.5, 2.5);
+        /**
+         * A mangrove's trunk starts high on its roots, which spread round it, so
+         * it works from further off and may stand well below the trunk.
+         */
+        FellTreeTask(BlockPos base, boolean mangrove) {
+            super(new Vector(base.centerX(), base.y(), base.centerZ()), mangrove ? 4.5 : 2.6, 1.5, mangrove ? 7 : 2.5);
             this.base = base;
         }
 
@@ -310,7 +319,8 @@ final class LumberjackJob implements Job {
             if (tree == null) return Result.DONE;
             return switch (phase) {
                 case 0 -> breakNext(w, tree.logs(), b -> b.getType() == tree.log(), 1);
-                case 1 -> breakNext(w, tree.leaves(), Trees::isNaturalLeaf, 2);
+                case 1 -> breakNext(w, tree.roots(), b -> b.getType() == Material.MANGROVE_ROOTS, 2);
+                case 2 -> breakNext(w, tree.leaves(), Trees::isNaturalLeaf, 3);
                 default -> replant(w);
             };
         }
@@ -358,10 +368,10 @@ final class LumberjackJob implements Job {
         private Result replant(Worker w) {
             if (++timer < w.clickTicks()) return Result.RUNNING;
             timer = 0;
-            for (BlockPos b : tree.bases()) {
+            for (BlockPos b : tree.plantAt()) {
                 Material sapling = w.e.spots.getOrDefault(b, tree.sapling());
                 w.e.spots.put(b, sapling);
-                if (Trees.canPlant(w.world(), b) && Items.count(w.e.backpack, sapling) > 0) {
+                if (Trees.canPlant(w.world(), b, sapling) && Items.count(w.e.backpack, sapling) > 0) {
                     w.lookAt(b);
                     w.swing();
                     plant(w, b, sapling);
@@ -375,8 +385,8 @@ final class LumberjackJob implements Job {
 
         @Override
         public void end(Worker w) {
-            if (tree != null && need > 0 && phase < 2) {
-                List<BlockPos> list = phase == 0 ? tree.logs() : tree.leaves();
+            if (tree != null && need > 0 && phase < 3) {
+                List<BlockPos> list = phase == 0 ? tree.logs() : phase == 1 ? tree.roots() : tree.leaves();
                 if (index < list.size()) w.crack(list.get(index), 0f);
             }
         }
@@ -389,7 +399,8 @@ final class LumberjackJob implements Job {
                     : null;
             return switch (phase) {
                 case 0 -> wood == null ? "Felling a tree" : "Felling " + article(wood) + " " + wood + " tree";
-                case 1 -> "Clearing leaves";
+                case 1 -> "Cutting roots";
+                case 2 -> "Clearing leaves";
                 default -> "Replanting";
             };
         }
@@ -415,7 +426,7 @@ final class LumberjackJob implements Job {
             for (Map.Entry<BlockPos, Material> spot : w.e.spots.entrySet()) {
                 BlockPos p = spot.getKey();
                 if (p.horizontalDistanceSq(w.e.location.getX(), w.e.location.getZ()) > 16) continue;
-                if (!Trees.canPlant(world, p) || Items.count(w.e.backpack, spot.getValue()) == 0) continue;
+                if (!Trees.canPlant(world, p, spot.getValue()) || Items.count(w.e.backpack, spot.getValue()) == 0) continue;
                 w.lookAt(p);
                 w.swing();
                 plant(w, p, spot.getValue());

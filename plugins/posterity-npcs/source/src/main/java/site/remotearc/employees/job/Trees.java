@@ -25,8 +25,12 @@ import java.util.Set;
  * A "tree" is a trunk of one natural log type standing on soil, connected to
  * at least a few NATURAL leaves. Player-placed leaves are always persistent,
  * so log builds (cabins, fences of logs) are never mistaken for trees, even
- * inside the work area. Mangroves are left alone: their roots and propagules
- * do not fit the cut-and-replant cycle.
+ * inside the work area.
+ *
+ * Mangroves stand on an arch of mangrove roots instead of soil: their trunk
+ * counts as standing on those roots, the roots are cut with the tree, and a
+ * propagule is planted on the mud (or dirt, or clay) under where the trunk
+ * stood, in the water if that's where the tree grew.
  */
 final class Trees {
 
@@ -39,7 +43,14 @@ final class Trees {
             Material.DARK_OAK_LOG, Material.DARK_OAK_SAPLING,
             Material.CHERRY_LOG, Material.CHERRY_SAPLING,
             Material.PALE_OAK_LOG, Material.PALE_OAK_SAPLING,
+            Material.MANGROVE_LOG, Material.MANGROVE_PROPAGULE,
             Material.POPLAR_LOG, Material.POPLAR_SAPLING));   // new in 26.3: one log type, orange, red or yellow leaves
+
+    /** Ground a propagule takes besides soil: mangroves grow out of mud and clay under water. */
+    private static final Set<Material> MANGROVE_GROUND = java.util.EnumSet.of(Material.MUD, Material.MUDDY_MANGROVE_ROOTS, Material.CLAY);
+    private static final int MAX_ROOTS = 400;
+    /** How far below the trunk the roots (and the ground under them) may reach. */
+    private static final int ROOT_DEPTH = 16;
 
     private static final int MAX_LOGS = 400;
     private static final int MAX_LEAVES = 2500;
@@ -49,7 +60,13 @@ final class Trees {
 
     private static final int[][] FACES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-    record Tree(Material log, Material sapling, List<BlockPos> bases, List<BlockPos> logs, List<BlockPos> leaves) {}
+    /**
+     * bases: the bottom of the trunk. roots: mangrove roots cut with it (empty
+     * for other trees). plantAt: where the new sapling(s) go: the bases, or for
+     * a mangrove the ground under its roots.
+     */
+    record Tree(Material log, Material sapling, List<BlockPos> bases, List<BlockPos> logs, List<BlockPos> roots,
+                List<BlockPos> leaves, List<BlockPos> plantAt) {}
 
     private Trees() {}
 
@@ -63,7 +80,17 @@ final class Trees {
     }
 
     static boolean isSapling(Material m) {
-        return Tag.SAPLINGS.isTagged(m) && m != Material.MANGROVE_PROPAGULE;
+        return Tag.SAPLINGS.isTagged(m);
+    }
+
+    /** Whether this sapling grows on this block. */
+    static boolean isGround(Material sapling, Material below) {
+        return isSoil(below) || (sapling == Material.MANGROVE_PROPAGULE && MANGROVE_GROUND.contains(below));
+    }
+
+    /** What the bottom of a trunk stands on: soil, or for a mangrove its roots (or the mud they grow from). */
+    static boolean isFooting(Material log, Material below) {
+        return isSoil(below) || (log == Material.MANGROVE_LOG && (below == Material.MANGROVE_ROOTS || MANGROVE_GROUND.contains(below)));
     }
 
     /**
@@ -76,9 +103,10 @@ final class Trees {
         Material below = w.getType(x, a.minY() - 1, z);
         for (int y = a.minY(); y <= a.maxY(); y++) {
             Material m = w.getType(x, y, z);
-            if (isSoil(below)) {
-                if (SAPLING_FOR_LOG.containsKey(m)) basesOut.add(new BlockPos(x, y, z));
-                else if (isSapling(m)) spots.putIfAbsent(new BlockPos(x, y, z), m);
+            if (SAPLING_FOR_LOG.containsKey(m)) {
+                if (isFooting(m, below)) basesOut.add(new BlockPos(x, y, z));
+            } else if (isSapling(m) && isGround(m, below)) {
+                spots.putIfAbsent(new BlockPos(x, y, z), m);
             }
             below = m;
         }
@@ -86,8 +114,11 @@ final class Trees {
 
     /** Forgets spots that can no longer hold a sapling; call once a full scan pass finishes. */
     static void pruneSpots(World w, WorkArea a, Map<BlockPos, Material> spots) {
-        spots.keySet().removeIf(p -> !a.contains(p)
-                || (w.isChunkLoaded(p.x() >> 4, p.z() >> 4) && !isSoil(w.getType(p.x(), p.y() - 1, p.z()))));
+        spots.entrySet().removeIf(e -> {
+            BlockPos p = e.getKey();
+            return !a.contains(p)
+                    || (w.isChunkLoaded(p.x() >> 4, p.z() >> 4) && !isGround(e.getValue(), w.getType(p.x(), p.y() - 1, p.z())));
+        });
     }
 
     /** Measures the tree whose trunk includes {@code start}, or returns null if it is not a tree. */
@@ -123,7 +154,7 @@ final class Trees {
         int bottom = logs.stream().mapToInt(BlockPos::y).min().orElse(start.y());
         List<BlockPos> bases = new ArrayList<>();
         for (BlockPos p : logs) {
-            if (p.y() == bottom && isSoil(w.getType(p.x(), p.y() - 1, p.z()))) bases.add(p);
+            if (p.y() == bottom && isFooting(log, w.getType(p.x(), p.y() - 1, p.z()))) bases.add(p);
         }
         if (bases.isEmpty()) return null;
 
@@ -131,9 +162,85 @@ final class Trees {
         if (leaves.size() < MIN_NATURAL_LEAVES) return null;
 
         BlockPos origin = bases.getFirst();
+        List<BlockPos> roots = List.of();
+        List<BlockPos> plantAt = bases;
+        if (log == Material.MANGROVE_LOG) {
+            roots = rootsOf(w, logs, origin);
+            plantAt = new ArrayList<>();
+            for (BlockPos b : bases) {
+                BlockPos g = groundUnder(w, b);
+                if (g != null && !plantAt.contains(g)) plantAt.add(g);
+            }
+        }
         logs.sort(Comparator.<BlockPos>comparingInt(BlockPos::y)
                 .thenComparingInt(p -> Math.abs(p.x() - origin.x()) + Math.abs(p.z() - origin.z())));
-        return new Tree(log, sapling, bases, logs, leaves);
+        return new Tree(log, sapling, bases, logs, roots, leaves, plantAt);
+    }
+
+    /**
+     * The mangrove roots joined to these logs (through other roots), top ones
+     * first. Where the roots run into another mangrove's, each root goes with
+     * the trunk it is nearer to, so felling one never leaves its neighbour
+     * standing on nothing.
+     */
+    private static List<BlockPos> rootsOf(World w, List<BlockPos> logs, BlockPos origin) {
+        Set<Long> own = new HashSet<>();
+        for (BlockPos l : logs) own.add(l.key());
+        List<BlockPos> roots = new ArrayList<>();
+        List<BlockPos> otherTrunks = new ArrayList<>();
+        Set<Long> seen = new HashSet<>(own);
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>(logs);
+        while (!queue.isEmpty() && roots.size() < MAX_ROOTS) {
+            BlockPos p = queue.poll();
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        BlockPos q = p.offset(dx, dy, dz);
+                        if (Math.abs(q.x() - origin.x()) > MAX_REACH_XZ || Math.abs(q.z() - origin.z()) > MAX_REACH_XZ) continue;
+                        if (q.y() < origin.y() - ROOT_DEPTH || q.y() > origin.y() + 1) continue;
+                        if (!seen.add(q.key())) continue;
+                        if (!w.isChunkLoaded(q.x() >> 4, q.z() >> 4)) continue;
+                        Material m = w.getType(q.x(), q.y(), q.z());
+                        if (m == Material.MANGROVE_ROOTS) {
+                            roots.add(q);
+                            queue.add(q);
+                        } else if (m == Material.MANGROVE_LOG) {
+                            otherTrunks.add(q);   // a log these roots reach that isn't this tree's
+                        }
+                    }
+                }
+            }
+        }
+        if (!otherTrunks.isEmpty()) {
+            roots.removeIf(r -> {
+                double mine = flatDistSq(r, origin);
+                for (BlockPos t : otherTrunks) if (flatDistSq(r, t) < mine) return true;
+                return false;
+            });
+        }
+        roots.sort(Comparator.<BlockPos>comparingInt(BlockPos::y).reversed()
+                .thenComparingInt(p -> Math.abs(p.x() - origin.x()) + Math.abs(p.z() - origin.z())));
+        return roots;
+    }
+
+    private static double flatDistSq(BlockPos a, BlockPos b) {
+        double dx = a.x() - b.x(), dz = a.z() - b.z();
+        return dx * dx + dz * dz;
+    }
+
+    /**
+     * Where a propagule goes to regrow a mangrove: straight down from the trunk,
+     * through its roots and any water, onto the mud. Null if there's no ground.
+     */
+    private static BlockPos groundUnder(World w, BlockPos base) {
+        for (int y = base.y() - 1; y >= base.y() - ROOT_DEPTH && y > w.getMinHeight(); y--) {
+            Block b = w.getBlockAt(base.x(), y, base.z());
+            Material m = b.getType();
+            if (isGround(Material.MANGROVE_PROPAGULE, m)) return new BlockPos(base.x(), y + 1, base.z());
+            if (m == Material.MANGROVE_ROOTS || m == Material.MOSS_CARPET || m == Material.WATER || b.isEmpty() || b.isReplaceable()) continue;
+            return null;
+        }
+        return null;
     }
 
     /**
@@ -175,9 +282,28 @@ final class Trees {
 
     /** Whether a sapling can go here now: open space (no liquid) on soil. */
     static boolean canPlant(World w, BlockPos p) {
+        return canPlant(w, p, null);
+    }
+
+    /**
+     * Whether this sapling can go here now: open space on ground it grows on.
+     * A propagule may also go into still water (it is waterlogged), as
+     * mangroves grow in swamps.
+     */
+    static boolean canPlant(World w, BlockPos p, Material sapling) {
         if (!w.isChunkLoaded(p.x() >> 4, p.z() >> 4)) return false;
         Block b = p.block(w);
-        if (b.isLiquid() || !(b.getType().isAir() || (b.isReplaceable() && !isSapling(b.getType())))) return false;
-        return isSoil(w.getType(p.x(), p.y() - 1, p.z()));
+        if (inWater(b)) {
+            if (sapling != Material.MANGROVE_PROPAGULE) return false;
+        } else if (b.isLiquid() || !(b.getType().isAir() || (b.isReplaceable() && !isSapling(b.getType())))) {
+            return false;
+        }
+        Material below = w.getType(p.x(), p.y() - 1, p.z());
+        return sapling == null ? isSoil(below) : isGround(sapling, below);
+    }
+
+    /** A still water block (a source), which a propagule can be planted into. */
+    static boolean inWater(Block b) {
+        return b.getType() == Material.WATER && b.getBlockData() instanceof org.bukkit.block.data.Levelled l && l.getLevel() == 0;
     }
 }
