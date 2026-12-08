@@ -188,6 +188,9 @@ public final class Worker {
     public void tick() {
         boolean turned = turn();
         tickWork();
+        // Whatever it's doing (working, paused, off duty, hungry), it never stands on thin air: the
+        // block under it can be dug or burnt away at any time. Not mid-walk: a step can be a jump.
+        if (!walking() && job.movement() != Job.Movement.FLY && moveAs != Job.Movement.FLY && cooldownReady("ground", 20)) dropIfUnsupported();
         if (turned && lastMove != now) moveTo(e.location.getX(), e.location.getY(), e.location.getZ());
     }
 
@@ -626,7 +629,49 @@ public final class Worker {
      * under it, and if it was dug out from under them altogether, falls to the
      * next floor below (taking its home spot along if that's gone too).
      */
+    /**
+     * Nothing under its feet (the block was dug or burnt away, or it was stopped
+     * mid-jump when its working day ended): it drops to the floor below, and
+     * swims out if that's water. Only thin air counts: standing in water, on a
+     * slab, a bed or a carpet is left alone (a swim is meant to be in water).
+     */
+    private void dropIfUnsupported() {
+        Location l = e.location;
+        int bx = l.getBlockX(), bz = l.getBlockZ(), fy = (int) Math.floor(l.getY() + 0.01);
+        if (!world().isChunkLoaded(bx >> 4, bz >> 4)) return;
+        Block feet = world().getBlockAt(bx, fy, bz);
+        if (isWet(feet) || Pathfinder.collisionTop(feet) > 0) return;
+        Block under = feet.getRelative(0, -1, 0);
+        if (isWet(under) || Pathfinder.collisionTop(under) >= 0.5 - 1e-6) return;
+        if (feet.getType() == Material.LADDER || feet.getType() == Material.SCAFFOLDING || Tag.CLIMBABLE.isTagged(feet.getType())) return;
+        for (int y = fy - 1; y > world().getMinHeight(); y--) {
+            Block b = world().getBlockAt(bx, y - 1, bz);
+            double t = Pathfinder.collisionTop(b);
+            if (isWet(b) && !isWet(b.getRelative(0, 1, 0))) {
+                moveTo(l.getX(), y - 1 + 0.4, l.getZ());   // into the water, then out the nearest side
+                if (!(task instanceof Distractions.Swim)) swimOut();
+                break;
+            }
+            if (t >= 0.5 - 1e-6) {
+                moveTo(l.getX(), y - 1 + t, l.getZ());
+                break;
+            }
+        }
+        clearPath();
+    }
+
+    /** Walking along a path right now (not standing at its end). */
+    private boolean walking() {
+        return path != null && pathIndex < path.size();
+    }
+
     private void settle() {
+        ground();
+        settleHome();
+    }
+
+    /** Onto the floor under it: up out of a block built where it stands, or down if the ground went. */
+    private void ground() {
         Location l = e.location;
         int bx = l.getBlockX(), bz = l.getBlockZ(), fy = (int) Math.floor(l.getY() + 0.01);
         if (!world().isChunkLoaded(bx >> 4, bz >> 4)) return;
@@ -659,6 +704,10 @@ public final class Worker {
                 }
             }
         }
+    }
+
+    /** Its home spot follows the ground down too (dug out from under it). */
+    private void settleHome() {
         if (e.home != null && e.home.getWorld() == world()) {
             Pathfinder hp = new Pathfinder(world(), BoundingBox.of(e.home.toVector(), 8, 400, 8));
             if (hp.snap(e.home.getX(), e.home.getY(), e.home.getZ()) == null) {
