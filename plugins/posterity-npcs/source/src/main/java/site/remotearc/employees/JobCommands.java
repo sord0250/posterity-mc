@@ -1184,7 +1184,8 @@ final class JobCommands {
                 } else {
                     st.want = String.join(" ", java.util.Arrays.copyOfRange(args, 4, args.length)).toLowerCase(Locale.ROOT);
                     Msg.send(s, "<green>" + e.name + " rerolls stall " + (n + 1) + "'s villager until it offers " + st.want + ".</green> <gray>"
-                            + "Only villagers nobody has traded with can be rerolled. An enchantment (mending, protection 4) or an item (emerald, bell).");
+                            + "Only villagers nobody has traded with can be rerolled. An enchantment (mending, protection 4) or an item (emerald, bell)"
+                            + (site.remotearc.employees.job.Stalls.maxPrice(st.want) > 0 ? "." : "; add <white>max 15</white> for one costing at most 15 emeralds."));
                 }
                 mgr().markDirty();
                 e.worker.interrupt();

@@ -113,8 +113,10 @@ public final class Stalls {
     public static boolean offers(Villager v, String want) {
         String[] parts = want.toLowerCase(Locale.ROOT).trim().split("[ :]+");
         String key = parts[0];
-        int level = parts.length > 1 ? parse(parts[1]) : 0;
+        int level = 0, maxPrice = maxPrice(want);
+        if (parts.length > 1 && !parts[1].equals("max")) level = parse(parts[1]);
         for (MerchantRecipe r : v.getRecipes()) {
+            if (maxPrice > 0 && emeralds(r) > maxPrice) continue;
             ItemStack out = r.getResult();
             if (out.getType().getKey().getKey().equals(key)) return true;
             if (out.getItemMeta() instanceof EnchantmentStorageMeta book) {
@@ -124,6 +126,33 @@ public final class Stalls {
             }
         }
         return false;
+    }
+
+    /** The most emeralds it may cost, from "mending max 15"; 0 = any price. */
+    public static int maxPrice(String want) {
+        String[] parts = want.toLowerCase(Locale.ROOT).trim().split("[ :]+");
+        for (int i = 0; i + 1 < parts.length; i++) {
+            if (parts[i].equals("max")) {
+                try {
+                    return Math.max(0, Integer.parseInt(parts[i + 1]));
+                } catch (NumberFormatException ex) {
+                    return 0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /** Emeralds a trade asks for (its base price: a fresh villager has no discounts or demand yet). */
+    private static int emeralds(MerchantRecipe r) {
+        int n = 0;
+        for (ItemStack in : r.getIngredients()) if (in != null && in.getType() == Material.EMERALD) n += in.getAmount();
+        return n;
+    }
+
+    /** Rerolls before giving up: more when it also has to be cheap, since most finds cost too much. */
+    private static int maxTries(String want) {
+        return maxPrice(want) > 0 ? MAX_TRIES * 4 : MAX_TRIES;
     }
 
     private static int parse(String s) {
@@ -210,8 +239,8 @@ public final class Stalls {
             }
             if (st.want != null && fresh && v.getProfession() != Villager.Profession.NONE && !offers(v, st.want)) {
                 int tries = TRIES.getOrDefault(st.stand.key(), 0);
-                if (tries >= MAX_TRIES) {
-                    idle.accept("Gave up rerolling stall " + (i + 1) + " for " + st.want + " after " + MAX_TRIES + " tries");
+                if (tries >= maxTries(st.want)) {
+                    idle.accept("Gave up rerolling stall " + (i + 1) + " for " + st.want + " after " + maxTries(st.want) + " tries");
                     continue;
                 }
                 return new StallTask(st, v, i + 1, true);
