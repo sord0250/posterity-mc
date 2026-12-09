@@ -755,8 +755,9 @@ final class EmployeesCommand implements TabExecutor {
         Msg.send(p, hiredLine);
         if (plugin.manager().homeless(e)) {
             p.sendMessage(Msg.parse("<gold>" + e.name + " has no home yet</gold><gray>, so they're unhappy and work at "
-                    + percent(plugin.settings().homelessWorkSpeed) + " speed. Give them one: look at a bed with a roof over it and run"
-                    + " <white>/employees house " + e.name + "</white>."));
+                    + percent(plugin.settings().homelessWorkSpeed) + " speed. Any bed with a roof over it will do: "
+                    + "<click:run_command:'/employees house " + e.name + " style'><gold><u>[Give them a home]</u></gold></click>"
+                    + " <gray>then <white>Use a bed I built</white> and click the bed."));
         }
         if (e.personality != null && plugin.settings().personalitiesEnabled) {
             p.sendMessage(Msg.parse("<gray>Personality: <light_purple>" + e.personality.display + "</light_purple> <dark_gray>("
@@ -951,7 +952,22 @@ final class EmployeesCommand implements TabExecutor {
             Msg.error(s, "Look at a bed in the game to give it to " + e.name + ".");
             return;
         }
-        Block head = House.bedHead(p.getTargetBlockExact(6));
+        Block head;
+        if (mode.equals("bed") && args.length >= 7) {
+            // From the home menu's "Use a bed I built": the bed the player just clicked, by position.
+            org.bukkit.World w = Bukkit.getWorld(args[3]);
+            try {
+                head = w == null ? null : House.bedHead(w.getBlockAt(Integer.parseInt(args[4]), Integer.parseInt(args[5]), Integer.parseInt(args[6])));
+            } catch (NumberFormatException ex) {
+                head = null;
+            }
+            if (head == null || head.getWorld() != p.getWorld() || head.getLocation().add(0.5, 0.5, 0.5).distanceSquared(p.getLocation()) > 8 * 8) {
+                Msg.error(p, "That isn't a bed within reach.");
+                return;
+            }
+        } else {
+            head = House.bedHead(p.getTargetBlockExact(6));
+        }
         if (head == null) {
             new site.remotearc.employees.gui.HomeMenu(plugin, e, null, 0).open(p);
             return;

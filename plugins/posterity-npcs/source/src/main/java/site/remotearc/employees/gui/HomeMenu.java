@@ -42,12 +42,21 @@ public final class HomeMenu extends Menu {
         if (!plugin.manager().all().contains(e)) return;
         List<String> lines = new ArrayList<>();
         lines.add(HomeSites.describe(plugin, e));
-        lines.add("<white>Have a bed with a roof over it? Look at the bed and type <gold>/employees house " + e.name
-                + "</gold></white><white>. That's all a home needs.");
-        lines.add("<gray>Or pick a house below: it's placed where you stand, as ghost blocks you can turn and move."
+        lines.add("<white>Already built somewhere for them? A bed with a roof over it is all a home needs: press"
+                + " <gold>Use a bed I built</gold>, then click the bed.");
+        lines.add("<gray>Or pick a house below to build: it's placed where you stand, as ghost blocks you can turn and move."
                 + " Once it's built, " + e.name + " moves in.");
 
         List<Dialogs.Button> b = new ArrayList<>();
+        b.add(Dialogs.button("<gold>Use a bed I built", "<gray>Then go and click the bed: any bed with a roof (or a ceiling)"
+                + " over it becomes " + e.name + "'s home.", pl -> {
+            String who = ref(pl, e);
+            ChestPick.askFor(pl, "the bed for " + e.name, "bed", "any bed with a roof over it",
+                    blk -> site.remotearc.employees.House.bedHead(blk) != null, blk -> {
+                run(pl, "house " + who + " bed " + blk.getWorld().getName() + " " + blk.getX() + " " + blk.getY() + " " + blk.getZ());
+                if (plugin.manager().all().contains(e)) open(pl);
+            });
+        }));
         List<java.io.File> own = plugin.homeCatalog().personal(e.owner);
         b.add(Dialogs.button(mine ? "<white>NPC Homes catalog" : "<green>NPC Homes catalog (showing)",
                 "<gray>Houses picked by the server's admins.", pl -> new HomeMenu(plugin, e, back, 0, false).open(pl)));
