@@ -951,6 +951,12 @@ final class BuilderJob implements Job {
             return current != null ? new Vector(current.pos.centerX(), current.pos.centerY(), current.pos.centerZ()) : target;
         }
 
+        /** Builds from wherever it can reach the block, scaffolding-style, up in the air if need be. */
+        @Override
+        public boolean hovers() {
+            return true;
+        }
+
         BuildTask(World world, Op first) {
             this.current = first;
             this.target = new Vector(first.pos.centerX(), first.pos.centerY(), first.pos.centerZ());
@@ -1234,6 +1240,11 @@ final class BuilderJob implements Job {
         private final BlockData was;
         private final Pathfinder.Goal goal;
         private final Vector target;
+
+        @Override
+        public boolean hovers() {
+            return true;
+        }
 
         FillTunnelTask(World world, BlockPos at, BlockData was) {
             this.at = at;

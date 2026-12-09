@@ -190,7 +190,10 @@ public final class Worker {
         tickWork();
         // Whatever it's doing (working, paused, off duty, hungry), it never stands on thin air: the
         // block under it can be dug or burnt away at any time. Not mid-walk: a step can be a jump.
-        if (!walking() && job.movement() != Job.Movement.FLY && moveAs != Job.Movement.FLY && cooldownReady("ground", 20)) dropIfUnsupported();
+        // Flyers (builders, traders) too, unless the task keeps it up there (a builder on its scaffolding) or
+        // the only way to reach its target was to hang in the air beside it.
+        if (task != null) hoveringWork = task.hovers();
+        if (!walking() && !mayHover() && cooldownReady("ground", 20)) dropIfUnsupported();
         if (turned && lastMove != now) moveTo(e.location.getX(), e.location.getY(), e.location.getZ());
     }
 
@@ -415,6 +418,7 @@ public final class Worker {
             t.end(this);
         }
         clearPath();
+        hoveringWork = false;   // downing tools (end of the day, paused, moved): back to the floor
         cooldown = 0;
         failures = 0;
         storageProblem = null;
@@ -665,6 +669,17 @@ public final class Worker {
         clearPath();
     }
 
+    /** The last path a flyer planned had to end in mid-air: nowhere to stand within reach of its target. */
+    private boolean airborneEnd;
+
+    /** The task it's on (or, between two, the last one) keeps it up in the air: a builder on its scaffolding. */
+    private boolean hoveringWork;
+
+    /** May stay up in the air: a builder at work on its scaffolding, or a flyer that couldn't reach its target from the floor. */
+    private boolean mayHover() {
+        return hoveringWork || airborneEnd;
+    }
+
     /** Walking along a path right now (not standing at its end). */
     private boolean walking() {
         return path != null && pathIndex < path.size();
@@ -783,6 +798,9 @@ public final class Worker {
     /** Set by a task that needs to move differently from its job for a while (a trader walking a villager, not flying). */
     public Job.Movement moveAs;
 
+    /** Set while planning: the path found had to be allowed to end in the air. */
+    private boolean flewUp;
+
     public Move walk(Pathfinder.Goal goal, Vector target) {
         if (pathGoal != goal) {
             if (target != null && isUnreachable(target)) return Move.FAILED;
@@ -792,7 +810,15 @@ public final class Worker {
                 case DIG -> pf.digging(digger()).find(position(), goal, PATH_NODE_BUDGET * 4);
                 case FLY -> {
                     Pathfinder.Digger d = digger();
-                    yield (d != null ? pf.flyDigging(d) : pf).findFlying(position(), goal, PATH_NODE_BUDGET * 2);
+                    if (d != null) pf.flyDigging(d);
+                    // Along the floors, ending on solid ground, wherever that will do. Only a builder at work
+                    // (or a target nobody could reach from a floor) gets a path that ends hanging in the air.
+                    List<Pathfinder.Waypoint> landed = task != null && task.hovers() ? null
+                            : pf.land(true).findFlying(position(), goal, PATH_NODE_BUDGET * 2);
+                    if (landed != null) yield landed;
+                    List<Pathfinder.Waypoint> anywhere = pf.land(false).findFlying(position(), goal, PATH_NODE_BUDGET * 2);
+                    if (anywhere != null) flewUp = true;
+                    yield anywhere;
                 }
             };
             if (found == null) return Move.FAILED;
@@ -802,6 +828,8 @@ public final class Worker {
                 nextReplanAt = 0;
             }
             clearPath();
+            airborneEnd = flewUp;
+            flewUp = false;
             partialPath = pf.partial();
             path = found;
             pathIndex = 0;
@@ -933,6 +961,7 @@ public final class Worker {
         digging = null;
         path = null;
         pathGoal = null;
+        airborneEnd = false;
     }
 
     /** Doors and gates it opened on the way, to close again once it's through. */

@@ -15,6 +15,15 @@ public interface Task {
         return false;
     }
 
+    /**
+     * May stay up in the air while it runs (a builder on its scaffolding, at the
+     * top of a wall it's building). Everyone else drops to the floor when nothing
+     * is under them.
+     */
+    default boolean hovers() {
+        return false;
+    }
+
     /** The block it works on, checked against no-work zones before it starts (null = not a work spot). */
     default org.bukkit.util.Vector workTarget() {
         return null;

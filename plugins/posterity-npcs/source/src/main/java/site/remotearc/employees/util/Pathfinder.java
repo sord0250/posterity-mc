@@ -100,6 +100,20 @@ public final class Pathfinder {
         return this;
     }
 
+    /**
+     * For a flying search: only finish standing on something (never hanging in
+     * the air at the end), and treat open air as costly, so it walks along
+     * floors and only flies where it has to (up a shaft, over a hole). A trader
+     * going to bed or a builder heading to a hangout stays on the floor instead
+     * of cutting across a hall at ceiling height.
+     */
+    private boolean land;
+
+    public Pathfinder land(boolean land) {
+        this.land = land;
+        return this;
+    }
+
     /** Leaves count as open air (lumberjacks push through canopies); for everyone else they're walls and floors. */
     private boolean leavesOpen = true;
 
@@ -439,7 +453,7 @@ public final class Pathfinder {
     public List<Waypoint> findFlying(Vector start, Goal goal, int maxNodes) {
         int sx = start.getBlockX(), sy = (int) Math.floor(start.getY() + 0.01), sz = start.getBlockZ();
         Node first = new Node(sx, sy, sz, start.getY(), 0, 0, null, null);
-        if (goal.reached(sx + 0.5, first.floor, sz + 0.5)) return new ArrayList<>();
+        if (goal.reached(sx + 0.5, first.floor, sz + 0.5) && landed(first)) return new ArrayList<>();
         PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f));
         Map<Long, Double> best = new HashMap<>();
         open.add(first);
@@ -454,9 +468,9 @@ public final class Pathfinder {
             Double known = best.get(BlockPos.pack(cur.x, cur.y, cur.z));
             if (known != null && known < cur.g - 1e-9) continue;
             expanded++;
-            if (goal.reached(cur.x + 0.5, cur.floor, cur.z + 0.5)) return build(cur);
+            if (goal.reached(cur.x + 0.5, cur.floor, cur.z + 0.5) && landed(cur)) return build(cur);
             double h = goal.estimate(cur.x + 0.5, cur.floor, cur.z + 0.5);
-            if (h < closestH) {
+            if (h < closestH && landed(cur)) {
                 closestH = h;
                 closest = cur;
             }
@@ -482,7 +496,7 @@ public final class Pathfinder {
                 double f = floor(nx, ny, nz);
                 boolean standing = !Double.isNaN(f);
                 double feet = standing ? f : ny;
-                double g = cur.g + (diagonal ? 1.414 : 1.0) + (standing ? 0 : 0.4);
+                double g = cur.g + (diagonal ? 1.414 : 1.0) + (standing ? 0 : land ? 2.0 : 0.4);
                 long key = BlockPos.pack(nx, ny, nz);
                 Double prev = best.get(key);
                 if (prev != null && prev <= g) continue;
@@ -498,6 +512,11 @@ public final class Pathfinder {
             return build(closest);
         }
         return null;
+    }
+
+    /** In land mode, whether this flying node stands on something; always true otherwise. */
+    private boolean landed(Node n) {
+        return !land || !Double.isNaN(floor(n.x, n.y, n.z));
     }
 
     // ── block tests ───────────────────────────────────────────────────────
