@@ -29,3 +29,17 @@ jobs:
           path: |
             plugins/posterity-npcs/source/target/ArcEmployees-*.jar
             plugins/posterity-kingdoms/source/target/PosterityKingdoms-*.jar
+      # Starts a real Paper server with both plugins and fails on any error from our code
+      # (see server/smoke-test.sh). Paper and WorldEdit are cached between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/posterity-smoke
+          key: smoke-${{ hashFiles('server/versions.env') }}
+      - name: Smoke test
+        run: server/smoke-test.sh --skip-build
+      - name: Server output (when the smoke test failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-server-output
+          path: ~/.cache/posterity-smoke/run/console.out

@@ -10,6 +10,9 @@ Needs [Paper](https://papermc.io) **26.3** on **Java 25**. **WorldEdit** is stro
 economy is needed: NPCs work for food and a home. Vault plus an economy plugin only matters if you
 turn on the optional merchant market.
 
+**Before merging:** `server/smoke-test.sh` builds both plugins and boots a real Paper server with them, failing on any
+error from our code (GitHub runs it on every push too).
+
 **Setting up a server:** see [`server/README.md`](server/README.md). One script installs everything
 on a fresh Ubuntu VM (Paper, both plugins, WorldEdit, Simple Voice Chat, Chunky, a systemd service
 and nightly backups), and the same script can build a creative test server for your own computer.
