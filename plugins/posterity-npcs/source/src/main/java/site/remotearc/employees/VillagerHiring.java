@@ -398,6 +398,26 @@ public final class VillagerHiring implements Listener {
         return names.size();
     }
 
+    /**
+     * A kingdom's Core moved: settlers leashed to the old spot are leashed to
+     * the new one (and walked over the next time they're checked). Returns
+     * how many there were.
+     */
+    public int coreMoved(Location from, Location to) {
+        String old = coreTag(from), now = coreTag(to);
+        int n = 0;
+        for (java.util.UUID id : settlerIds) {
+            Entity en = Bukkit.getEntity(id);
+            if (!(en instanceof Villager v) || !v.isValid()) continue;
+            var pdc = v.getPersistentDataContainer();
+            if (old.equals(pdc.get(coreKey, PersistentDataType.STRING))) {
+                pdc.set(coreKey, PersistentDataType.STRING, now);
+                n++;
+            }
+        }
+        return n;
+    }
+
     private static String coreTag(Location core) {
         return core.getWorld().getName() + ";" + core.getBlockX() + ";" + core.getBlockY() + ";" + core.getBlockZ();
     }

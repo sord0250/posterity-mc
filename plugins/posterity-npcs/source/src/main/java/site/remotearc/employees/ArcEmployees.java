@@ -312,6 +312,17 @@ public final class ArcEmployees extends JavaPlugin {
     }
 
     /**
+     * Called by PosterityKingdoms, by reflection, when a kingdom's Core moves:
+     * its unhired settlers stay near the new Core from now on. Returns how
+     * many settlers were moved over.
+     */
+    public static int kingdomCoreMoved(org.bukkit.Location from, org.bukkit.Location to) {
+        ArcEmployees p = getPlugin(ArcEmployees.class);
+        if (!p.isEnabled() || p.villagerHiring == null) return 0;
+        return p.villagerHiring.coreMoved(from, to);
+    }
+
+    /**
      * Called by PosterityKingdoms, by reflection, to show how many NPCs a
      * kingdom has on its info screen. Neither plugin needs the other.
      */

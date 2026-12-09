@@ -42,8 +42,43 @@ public final class Kingdoms {
         return byId.values();
     }
 
+    /** By its current name; failing that, by its id (the name it was founded under, still reserved for it after a rename). */
     public Kingdom get(String name) {
-        return name == null ? null : byId.get(Kingdom.key(name));
+        if (name == null) return null;
+        String key = Kingdom.key(name);
+        for (Kingdom k : byId.values()) if (Kingdom.key(k.name).equals(key)) return k;
+        return byId.get(key);
+    }
+
+    /**
+     * Whether {@code k} may take this name: free, never used by another
+     * kingdom (disbanded or not), or one of its own (its founding name, or the
+     * same name in different capitals).
+     */
+    public boolean nameFreeFor(Kingdom k, String name) {
+        String key = Kingdom.key(name);
+        if (key.equals(k.id) || key.equals(Kingdom.key(k.name))) return true;
+        return get(name) == null && !everUsed(name);
+    }
+
+    /**
+     * Renames a kingdom. Its id (and so everything keyed by it) stays; the new
+     * name is reserved forever, like a founding name, and the old one stays
+     * reserved too, so nobody else can take it and be mistaken for this kingdom.
+     */
+    void rename(Kingdom k, String name) {
+        k.name = name;
+        if (everUsed.add(Kingdom.key(name))) saveRetired();
+        save();
+    }
+
+    /** Moves a kingdom's Core to a new block. */
+    void moveCore(Kingdom k, org.bukkit.Location at) {
+        k.world = at.getWorld().getName();
+        k.coreX = at.getBlockX();
+        k.coreY = at.getBlockY();
+        k.coreZ = at.getBlockZ();
+        save();
     }
 
     /** The kingdom this player owns or rules, or null. */

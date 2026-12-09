@@ -30,6 +30,8 @@ final class CoreListener implements Listener {
 
     private static final NamespacedKey NAME_KEY = new NamespacedKey("posteritykingdoms", "core-name");
     private static final NamespacedKey FOUNDER_KEY = new NamespacedKey("posteritykingdoms", "core-founder");
+    /** On a Core Mover: the id of the kingdom whose Core it moves. */
+    private static final NamespacedKey MOVE_KEY = new NamespacedKey("posteritykingdoms", "core-move");
 
     private final PosterityKingdoms plugin;
 
@@ -51,11 +53,89 @@ final class CoreListener implements Listener {
         return it;
     }
 
+    /** The bedrock /kingdom movecore gives out: placing it moves the kingdom's Core there (the old one crumbles). */
+    static ItemStack mover(Kingdom k) {
+        ItemStack it = new ItemStack(Material.BEDROCK);
+        ItemMeta meta = it.getItemMeta();
+        meta.displayName(Component.text(k.name + "'s Kingdom Core (moving)", NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+        meta.lore(List.of(
+                Component.text("Place it where the Core should be now.", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
+                Component.text("The old Core crumbles away.", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false)));
+        meta.getPersistentDataContainer().set(MOVE_KEY, PersistentDataType.STRING, k.id);
+        it.setItemMeta(meta);
+        return it;
+    }
+
+    /** Whether the player already carries a Core Mover for this kingdom (so asking again doesn't hand out a pile of them). */
+    static boolean hasMover(Player p, Kingdom k) {
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it == null || it.getType() != Material.BEDROCK || !it.hasItemMeta()) continue;
+            if (k.id.equals(it.getItemMeta().getPersistentDataContainer().get(MOVE_KEY, PersistentDataType.STRING))) return true;
+        }
+        return false;
+    }
+
+    /** The other kingdom whose Core is too close to this spot, or null. Admins ignore the limit. */
+    private Kingdom tooClose(Player p, Location at, Kingdom self) {
+        int min = plugin.settings().minCoreDistance;
+        if (min <= 0 || p.hasPermission("posteritykingdoms.admin")) return null;
+        for (Kingdom other : plugin.kingdoms().all()) {
+            if (other == self || !other.world.equals(at.getWorld().getName())) continue;
+            double dx = other.coreX - at.getBlockX(), dz = other.coreZ - at.getBlockZ();
+            if (Math.sqrt(dx * dx + dz * dz) < min) return other;
+        }
+        return null;
+    }
+
+    private void tooCloseMessage(Player p, Location at, Kingdom other) {
+        int min = plugin.settings().minCoreDistance;
+        double dx = other.coreX - at.getBlockX(), dz = other.coreZ - at.getBlockZ();
+        double d = Math.sqrt(dx * dx + dz * dz);
+        Msg.error(p, "Too close to " + Msg.esc(other.name) + " (its Core is " + Math.round(d) + " blocks away). Kingdoms need to be"
+                + " at least " + min + " blocks apart: go " + (min - (int) d) + "+ blocks further and place it there. See where"
+                + " every kingdom is with /kingdom list.");
+    }
+
+    /** A Core Mover being placed: the kingdom's Core moves here. */
+    private void move(BlockPlaceEvent ev, String id) {
+        Player p = ev.getPlayer();
+        Kingdom k = plugin.kingdoms().get(id);
+        if (k == null || !k.id.equals(id)) {
+            ev.setCancelled(true);
+            Msg.error(p, "That kingdom doesn't exist any more.");
+            ev.getItemInHand().setAmount(0);
+            return;
+        }
+        if (!k.owner.equals(p.getUniqueId()) && !p.hasPermission("posteritykingdoms.admin")) {
+            ev.setCancelled(true);
+            Msg.error(p, "Only " + Msg.esc(k.name) + "'s owner can move its Core.");
+            return;
+        }
+        Location at = ev.getBlock().getLocation();
+        Kingdom near = tooClose(p, at, k);
+        if (near != null) {
+            ev.setCancelled(true);
+            tooCloseMessage(p, at, near);
+            return;
+        }
+        Location from = k.coreLocation();
+        KingdomCommand.breakCore(k);
+        plugin.kingdoms().moveCore(k, at);
+        Msg.send(p, "<green>" + Msg.esc(k.name) + "'s Core is now here: " + k.coreX + ", " + k.coreY + ", " + k.coreZ + ".</green> <gray>The old one"
+                + " crumbled away. It can't be broken.");
+        KingdomCommand.coreMoved(k, from, k.coreLocation());
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent ev) {
         ItemMeta meta = ev.getItemInHand().getItemMeta();
         if (meta == null) return;
         var pdc = meta.getPersistentDataContainer();
+        String moving = pdc.get(MOVE_KEY, PersistentDataType.STRING);
+        if (moving != null) {
+            move(ev, moving);
+            return;
+        }
         String name = pdc.get(NAME_KEY, PersistentDataType.STRING);
         String founderStr = pdc.get(FOUNDER_KEY, PersistentDataType.STRING);
         if (name == null || founderStr == null) return;
@@ -83,20 +163,11 @@ final class CoreListener implements Listener {
             return;
         }
         Location at = ev.getBlock().getLocation();
-        int min = plugin.settings().minCoreDistance;
-        if (min > 0 && !p.hasPermission("posteritykingdoms.admin")) {
-            for (Kingdom other : kingdoms.all()) {
-                if (!other.world.equals(at.getWorld().getName())) continue;
-                double dx = other.coreX - at.getBlockX(), dz = other.coreZ - at.getBlockZ();
-                double d = Math.sqrt(dx * dx + dz * dz);
-                if (d < min) {
-                    ev.setCancelled(true);
-                    Msg.error(p, "Too close to " + Msg.esc(other.name) + " (its Core is " + Math.round(d) + " blocks away). Kingdoms need to be"
-                            + " at least " + min + " blocks apart: go " + (min - (int) d) + "+ blocks further and place it there. See where"
-                            + " every kingdom is with /kingdom list.");
-                    return;
-                }
-            }
+        Kingdom near = tooClose(p, at, null);
+        if (near != null) {
+            ev.setCancelled(true);
+            tooCloseMessage(p, at, near);
+            return;
         }
         Kingdom k = new Kingdom(name, p.getUniqueId(), at);
         kingdoms.found(k);

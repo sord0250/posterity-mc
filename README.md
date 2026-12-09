@@ -26,6 +26,8 @@ later as a separate feature.
 | `/kingdom claim <name>` | Claims the block you're standing on as your kingdom's Core. Your first kingdom's first two NPCs (with Posterity NPCs installed) spawn next to you, free to hire; until you give one a job, it wanders no more than 50 blocks from the Core. |
 | `/kingdom info [kingdom]` | Shows a kingdom's owner, rulers and Core location. |
 | `/kingdom addruler <player>` / `removeruler <player>` | Owner-only: puts another player in charge of the kingdom too (or removes them). A ruler can buy/hire NPCs that count as the kingdom's, same as the owner. |
+| `/kingdom rename <name>` | Owner-only: gives the kingdom a new name. Its NPCs, rulers and flag stay; the old name stays reserved. Also a button on the kingdom screen. |
+| `/kingdom movecore` | Owner-only: gives you a Core Mover. Place it and the Core moves there (the old one crumbles); the usual distance from other kingdoms still applies. Also a button on the kingdom screen. |
 | `/kingdom leave` | A ruler (not the owner) gives up their place in the kingdom. |
 | `/kingdom money <amount>` | **Admin-only stub.** Gives the sender money through Vault (does nothing without Vault and an economy). Standing in for a real economy until merchants and trading are built out. |
 | `/kingdom delete [kingdom]` | Owner or admin: disbands a kingdom. |

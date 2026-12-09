@@ -30,13 +30,15 @@ import java.util.UUID;
  */
 public final class Kingdom {
 
+    /** Its name when it was founded, lowercase: never changes, even on a rename (see {@link Kingdoms#rename}). */
     public final String id;
     public String name;
     public UUID owner;
     /** Players the owner has put in charge too (see /kingdom addruler); the owner is not listed here. */
     public final Set<UUID> rulers = new LinkedHashSet<>();
-    public final String world;
-    public final int coreX, coreY, coreZ;
+    /** Where the Core is. Moves only through {@link Kingdoms#moveCore} (a ruler placing a Core Mover). */
+    public String world;
+    public int coreX, coreY, coreZ;
     public long since;
     /** The kingdom's flag: a banner design set once (/kingdom flag set) and bought as many times as wanted. Null: none yet. */
     public DyeColor flagBase;

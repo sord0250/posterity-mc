@@ -19,7 +19,7 @@ import java.util.UUID;
 /** /kingdom (also /kd, /kingdoms): claiming a kingdom's Core and running it. */
 final class KingdomCommand implements TabExecutor {
 
-    private static final List<String> SUBS = List.of("help", "list", "core", "info", "addruler", "removeruler", "leave", "delete", "flag", "hangouts");
+    private static final List<String> SUBS = List.of("help", "list", "core", "info", "addruler", "removeruler", "leave", "delete", "flag", "hangouts", "rename", "movecore");
     private static final List<String> ADMIN = List.of("money", "reload");
 
     private final PosterityKingdoms plugin;
@@ -77,6 +77,8 @@ final class KingdomCommand implements TabExecutor {
             case "flag" -> flag(p, args);
             case "money" -> money(p, args);
             case "hangouts", "hangout" -> hangouts(p, args);
+            case "rename" -> rename(p, args);
+            case "movecore", "move" -> moveCore(p);
             default -> help(p, label);
         }
         return true;
@@ -93,6 +95,8 @@ final class KingdomCommand implements TabExecutor {
         s.sendMessage(Msg.parse(c + " addruler | removeruler <player></white> <gray>- invite someone to co-rule your kingdom"
                 + " (they can hire NPCs for it and give orders to all of its NPCs, and you to theirs), or take that back;"
                 + " owner only, and they have to accept"));
+        s.sendMessage(Msg.parse(c + " rename <name></white> <gray>- give your kingdom a new name (owner only)"));
+        s.sendMessage(Msg.parse(c + " movecore</white> <gray>- get a Core Mover: place it and your kingdom's Core moves there (owner only)"));
         s.sendMessage(Msg.parse(c + " leave</white> <gray>- give up being a ruler of the kingdom you're in"));
         s.sendMessage(Msg.parse(c + " delete [kingdom]</white> <gray>- disband your kingdom (or, for admins, anyone's)"));
         s.sendMessage(Msg.parse(c + " flag set</white> <gray>- make the banner in your hand your kingdom's flag design (owner only)"));
@@ -147,6 +151,73 @@ final class KingdomCommand implements TabExecutor {
         EmployeesBridge.call("kingdomFounded", 0,
                 java.lang.invoke.MethodType.methodType(int.class, UUID.class, Location.class, String.class),
                 founder, core, k.name);
+    }
+
+    /**
+     * Tells Posterity NPCs the Core moved, so the kingdom's unhired settlers
+     * stay near the new one instead of being walked back to the old spot.
+     */
+    static void coreMoved(Kingdom k, Location from, Location to) {
+        if (from == null || to == null) return;
+        EmployeesBridge.call("kingdomCoreMoved", 0,
+                java.lang.invoke.MethodType.methodType(int.class, Location.class, Location.class), from, to);
+    }
+
+    /** Owner (or admin): a new name for the kingdom. Everything about it stays; NPCs show the new name right away. */
+    private void rename(Player p, String[] args) {
+        Kingdom k = kingdoms().of(p.getUniqueId());
+        if (k == null) {
+            Msg.error(p, "You're not in a kingdom.");
+            return;
+        }
+        if (!admin(p) && !k.owner.equals(p.getUniqueId())) {
+            Msg.error(p, "Only " + Msg.esc(k.name) + "'s owner can rename it.");
+            return;
+        }
+        if (args.length < 2) {
+            Msg.error(p, "Usage: /kingdom rename <new name>");
+            return;
+        }
+        String name = args[1];
+        if (name.equals(k.name)) {
+            Msg.send(p, "<gray>It's already called that.");
+            return;
+        }
+        if (!Kingdom.validName(name) || !kingdoms().nameFreeFor(k, name)) {
+            Msg.error(p, "Pick another name (1-24 letters, numbers, - or _, never used by another kingdom, even a disbanded one).");
+            return;
+        }
+        String old = k.name;
+        kingdoms().rename(k, name);
+        Msg.send(p, "<green>" + Msg.esc(old) + " is now called " + Msg.esc(name) + ".");
+        for (java.util.UUID id : k.rulers) {
+            Player r = Bukkit.getPlayer(id);
+            if (r != null && !r.equals(p)) Msg.send(r, "<gray>" + Msg.esc(p.getName()) + " renamed " + Msg.esc(old) + " to <gold>" + Msg.esc(name) + "</gold>.");
+        }
+        Player owner = Bukkit.getPlayer(k.owner);
+        if (owner != null && !owner.equals(p)) Msg.send(owner, "<gray>" + Msg.esc(p.getName()) + " renamed " + Msg.esc(old) + " to <gold>" + Msg.esc(name) + "</gold>.");
+    }
+
+    /** Owner (or admin): a Core Mover, bedrock that moves the kingdom's Core to wherever it's placed. */
+    private void moveCore(Player p) {
+        Kingdom k = kingdoms().of(p.getUniqueId());
+        if (k == null) {
+            Msg.error(p, "You're not in a kingdom.");
+            return;
+        }
+        if (!admin(p) && !k.owner.equals(p.getUniqueId())) {
+            Msg.error(p, "Only " + Msg.esc(k.name) + "'s owner can move its Core.");
+            return;
+        }
+        if (CoreListener.hasMover(p, k)) {
+            Msg.send(p, "<gray>You already have " + Msg.esc(k.name) + "'s Core Mover: place it where the Core should go.");
+            return;
+        }
+        var left = p.getInventory().addItem(CoreListener.mover(k));
+        for (var s : left.values()) p.getWorld().dropItem(p.getLocation(), s);
+        Msg.send(p, "<green>Here's " + Msg.esc(k.name) + "'s Core Mover.</green> <gray>Place the bedrock where you want the Core now;"
+                + " the old Core (at " + k.coreX + ", " + k.coreY + ", " + k.coreZ + ") crumbles away when you do. Kingdoms still need to"
+                + " be " + plugin.settings().minCoreDistance + "+ blocks apart.");
     }
 
     /** The console's /kingdom list: every kingdom as a line of text. */
@@ -293,7 +364,7 @@ final class KingdomCommand implements TabExecutor {
      * and the beacon-off sound, and nothing drops. Left alone if it's no longer
      * bedrock (or its world is gone).
      */
-    private static void breakCore(Kingdom k) {
+    static void breakCore(Kingdom k) {
         Location at = k.coreLocation();
         if (at == null) return;
         org.bukkit.block.Block b = at.getBlock();

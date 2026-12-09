@@ -58,6 +58,17 @@ public final class KingdomMenu {
             }));
         }
         if (owner || admin) {
+            b.add(Dialogs.button("<aqua>Rename " + k.name, "<gray>A new name for your kingdom. Its NPCs, rulers and flag all stay;"
+                    + " everyone sees the new name right away.", pl -> Prompt.ask(pl, "What should " + k.name + " be called now?", name -> {
+                if (!Kingdom.validName(name)) {
+                    Msg.error(pl, "Pick another name (1-24 letters, numbers, - or _, no spaces).");
+                    return;
+                }
+                pl.performCommand("kingdom rename " + name);
+                show(plugin, pl);
+            })));
+            b.add(Dialogs.button("<aqua>Move the Core", "<gray>Gives you a Core Mover: place it where you want the Core now,"
+                    + " and the old one crumbles away. Your NPCs stay where they are.", pl -> pl.performCommand("kingdom movecore")));
             b.add(Dialogs.button("<aqua>Set flag from banner in hand", "<gray>Hold the banner you want as " + k.name
                     + "'s flag design (made on a loom); anyone can then buy a copy.", pl -> {
                 pl.performCommand("kingdom flag set");
