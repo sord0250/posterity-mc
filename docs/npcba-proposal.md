@@ -37,7 +37,7 @@ That's the whole system.
 | Physical coins or bank balance? | **Balance only.** No coin item. | The website can only spend a balance. A balance can't be duplicated by an item dupe bug, lost in lava or stolen from a chest. |
 | What the bank buys | **Diamonds, ancient debris, netherite scrap and ingots, echo shards** | None of these can be farmed, and our workers are never allowed to collect them (see 4.7). |
 | Fixed or market prices? | **Fixed.** | Coins are spent only on contracts, at fixed prices, so they can't lose value over time. Nothing for the admin to tune, and no outside price feed that can break. |
-| How abuse is limited | **Weekly deposit cap per player** (500 coins) | This one number caps the NPC work each player can buy, even if a dupe bug slips through. |
+| How abuse is limited | **Prices that cost about the same playing time as doing the work yourself**, plus a **weekly deposit cap** (1,000 coins) | Workers never make the game easier than playing it. The cap limits what a dupe bug that slips through can earn. |
 | Rent by time or pay per job? | **Per unit of work** (per log, ore, block placed...), prepaid | Pay grows with output, which is exactly what was broken. A builder's price follows the size of the build. |
 | How workers end | Quota reached, cancelled, or renter away 7 days | Ends on its own and refunds itself. Nobody has to clean up. |
 | Worker food and houses | **None.** Workers sleep on a bedroll at their work site. | Bread upkeep cost almost nothing. Wages replace it. |
@@ -59,13 +59,26 @@ That's the whole system.
 |---|---|
 | Diamond | 10 |
 | Block of diamond | 90 |
-| Ancient debris | 30 |
-| Netherite scrap | 30 |
-| Netherite ingot | 120 |
+| Ancient debris | 15 |
+| Netherite scrap | 15 |
+| Netherite ingot | 60 |
 | Echo shard | 15 |
 
-How the price was set: **1 coin is about 1/10 of a diamond, or roughly 20 seconds of a player mining.**
-Every other price comes from that.
+**Every price is measured in a player's time,** using a player with good gear, because that's who will use
+the bank most. **A Fortune III pickaxe gets about 50 diamonds an hour** (somewhere between 40 and 60). So:
+
+- **1 diamond is about 72 seconds of play.**
+- **10 coins = 1 diamond, so 1 coin is about 7 seconds of play.**
+
+Each of the other materials is priced by how long it takes to get compared with diamonds:
+- **Ancient debris:** about 30 an hour with bed mining, and Fortune doesn't help, so about 1.5 diamonds.
+- **Netherite scrap:** the same as the debris it smelts from.
+- **Netherite ingot:** 4 scrap. The gold in it isn't paid for, because gold is farmable.
+- **Echo shards:** about 25 an hour looting an ancient city. Cities run out and the Warden is a risk, so
+  they're rounded down a little.
+
+A player without Fortune finds about 20 diamonds an hour, so contracts cost them about 2.5 times as much
+playing time. That's fine: workers get cheaper as you progress.
 
 Why these items and nothing else:
 - **Quartz**: piglins give it in exchange for gold, and gold farms are easy.
@@ -75,11 +88,13 @@ Why these items and nothing else:
   real time spent playing.
 
 ### 3.2 Weekly cap
-- Each player can turn in up to **500 coins' worth a week**, counted over the last 7 days rather than
-  resetting on a fixed day. That's 50 diamonds.
+- Each player can turn in up to **1,000 coins' worth a week**, counted over the last 7 days rather than
+  resetting on a fixed day. That's 100 diamonds, about 2 hours of Fortune mining.
+- Prices are set so a player pays roughly the time the work would have taken them (4.3), so the cap isn't
+  what keeps contracts fair. It's a safety limit: it caps what a dupe bug or an unforeseen trick could earn.
 - Past the cap the deposit window refuses the items and says when there's room again. Players keep their
   diamonds for next week.
-- Players see this as a bar on the website and in the deposit window: "320 / 500 this week".
+- Players see this as a bar on the website and in the deposit window: "320 / 1000 this week".
 
 ### 3.3 Depositing
 - `/npcba deposit` opens a 3-row window anywhere. Put items in and the bottom row shows their value.
@@ -89,7 +104,7 @@ Why these items and nothing else:
   creative diamonds into coins.
 
 ### 3.4 Other money rules
-- **Starter grant:** every player gets **50 coins** once, the first time they use `/npcba`. That pays for
+- **Starter grant:** every player gets **100 coins** once, the first time they use `/npcba`. That pays for
   a first small contract.
 - `/npcba pay <player> <amount>` moves coins between players.
 - Every change to a balance is recorded with time, amount and reason. The last 100 per player show on
@@ -118,28 +133,53 @@ Each job is charged by a counter the plugin already keeps (`Employee.Stats`).
 
 | Job | You pay | Counted from |
 |---|---|---|
-| Lumberjack | 1 coin per 8 logs | `logsCut` |
-| Farmer | 1 coin per 16 crops | `cropsHarvested` |
-| Miner | 1 coin per 2 ores | `oresMined` |
-| Quarry | 1 coin per 24 blocks | `blocksMined` |
-| Builder | 1 coin per 25 blocks placed or repaired | `blocksPlaced` + `blocksRepaired` |
-| Smelter | 1 coin per 64 items | `itemsSmelted` |
-| Rancher | 1 coin per 4 animals bred, culled or sheared | `animalsBred` + `animalsCulled` + `sheepSheared` |
+| Lumberjack | 1 coin per 2 logs | `logsCut` |
+| Farmer | 1 coin per 4 crops | `cropsHarvested` |
+| Miner | 1 coin per ore | `oresMined` |
+| Quarry | 1 coin per 5 blocks | `blocksMined` |
+| Builder | 1 coin per 10 blocks placed or repaired | `blocksPlaced` + `blocksRepaired` |
+| Smelter | 1 coin per 32 items | `itemsSmelted` |
+| Rancher | 1 coin per animal bred, culled or sheared | `animalsBred` + `animalsCulled` + `sheepSheared` |
 | Trader | 1 coin per 2 trades | `tradesMade` |
-| Courier | 1 coin per 256 items moved | `itemsMoved` |
-| Guard / Bodyguard | 5 coins per Minecraft day on duty | time spawned and not resting |
+| Courier | 1 coin per 128 items moved | `itemsMoved` |
+| Guard / Bodyguard | 10 coins per Minecraft day on duty | time spawned and not resting |
 
-**How these were set:** a contract costs about **half the time it would take you to do the work
-yourself**, counting the time to mine the diamonds. For example:
-- 512 logs cost 64 coins, about 6 diamonds.
-- A 12,000-block build costs 480 coins, about 48 diamonds. That's around 2.5 hours of mining for roughly
-  10 hours of building.
+**How these were set: a contract costs about the same playing time as doing the work yourself.** That's
+mining time, at 1 coin = 7 seconds, compared with the time the work would take a player with good tools:
 
-The weekly cap limits the total. Spending a full 500 coins on lumberjacks gets about 60 stacks of logs a
-week, not a chest every two days.
+| Work | A player with good tools does about | Time per unit | Price |
+|---|---|---|---|
+| Chopping (Efficiency axe, tree farm) | 1,000 logs/hour | 3.6 s | 2 logs per coin |
+| Harvesting and replanting | 2,000 crops/hour | 1.8 s | 4 crops per coin |
+| Caving for ores | 500 ore blocks/hour | 7 s | 1 ore per coin |
+| Digging stone (Efficiency V) | 2,500 blocks/hour | 1.4 s | 5 blocks per coin |
+| Placing blocks from a schematic | 2,400 blocks/hour | 1.5 s | 5 per coin at cost, **10 per coin after the builder discount** |
+| Loading and emptying furnaces | a few seconds a stack | ~0.2 s | 32 items per coin |
+| Breeding, culling or shearing | ~7 s an animal | 7 s | 1 per coin |
+
+**Why a worker is still worth hiring at roughly the same cost:**
+- You swap boring work (chopping, digging stone) for the more fun kind (mining diamonds, exploring).
+- The work happens while you're doing something else, and two workers can run at once.
+
+**The builder is half price** because its output can't flood the economy. It only places blocks you
+already gathered, so collecting the materials, which is most of a build, is still yours to do.
+
+**What things cost now (old price → new):**
+
+| | Before | Now |
+|---|---|---|
+| What 1 diamond buys from a lumberjack | 80 logs | **20 logs** |
+| A stack of logs | 8 coins (under 1 diamond) | **32 coins (about 3 diamonds)** |
+| 512 logs | 64 coins | **256 coins** (about 30 min of Fortune mining for 30 min of chopping) |
+| A 12,000-block build | 480 coins | **1,200 coins** (about 2.4 h of mining for 5 h of placing) |
+| A 9×9 quarry hole, 32 deep (2,592 blocks) | 108 coins | **518 coins** |
+| Most logs a player can buy in a week (the cap all spent on lumberjacks) | ~4,000 | **~2,000 (about 31 stacks)** |
+
+For comparison, the current lumberjack produces roughly 12,000 logs a week (a double chest every two
+days), for one bread a day.
 
 ### 4.4 A contract from start to finish
-1. **Buy (website):** pick a job, then a size: Small, Medium or Large (50, 150 or 400 coins), or type a
+1. **Buy (website):** pick a job, then a size: Small, Medium or Large (100, 250 or 500 coins), or type a
    quota ("1,000 logs"). Then pick a worker, or take the first free one.
    - **Builders:** you pick one of your uploaded blueprints, and the price is its block count with air
      left out. That's the most it can cost: you pay only for blocks actually placed, and any block already
@@ -294,7 +334,7 @@ On the first start of the new version, for each existing employee:
 3. Kingdoms already over 10 keep everyone, but can't invite more until they're under 10.
 4. NPCs of players with no kingdom become residents that stay by their bed and join the kingdom when the
    owner founds or joins one.
-5. Every player who had NPCs gets the 50-coin starter grant, plus a chat message on their next join
+5. Every player who had NPCs gets the 100-coin starter grant, plus a chat message on their next join
    explaining the change and linking to `/npcba`.
 
 A flag in the data stops this from running twice.
@@ -381,25 +421,25 @@ These are good defaults. The admin never has to change them.
 
 ```yaml
 npcba:
-  values: {DIAMOND: 10, DIAMOND_BLOCK: 90, ANCIENT_DEBRIS: 30, NETHERITE_SCRAP: 30, NETHERITE_INGOT: 120, ECHO_SHARD: 15}
-  weekly-deposit-cap: 500
-  starter-grant: 50
+  values: {DIAMOND: 10, DIAMOND_BLOCK: 90, ANCIENT_DEBRIS: 15, NETHERITE_SCRAP: 15, NETHERITE_INGOT: 60, ECHO_SHARD: 15}
+  weekly-deposit-cap: 1000
+  starter-grant: 100
   max-contracts-per-player: 2
   min-contract: 20
-  contract-sizes: [50, 150, 400]
+  contract-sizes: [100, 250, 500]
   abandon-after-days: 7
   roster: {per-active-player: 2, min: 6, max: 40, active-days: 14}
-  prices:                         # coins per unit
-    lumberjack: {per: 8,   counts: [logs]}
-    farmer:     {per: 16,  counts: [crops]}
-    miner:      {per: 2,   counts: [ores]}
-    quarry:     {per: 24,  counts: [mined]}
-    builder:    {per: 25,  counts: [placed, repaired]}
-    smelter:    {per: 64,  counts: [smelted]}
-    rancher:    {per: 4,   counts: [bred, culled, sheared]}
+  prices:                         # 1 coin buys `per` units
+    lumberjack: {per: 2,   counts: [logs]}
+    farmer:     {per: 4,   counts: [crops]}
+    miner:      {per: 1,   counts: [ores]}
+    quarry:     {per: 5,   counts: [mined]}
+    builder:    {per: 10,  counts: [placed, repaired]}
+    smelter:    {per: 32,  counts: [smelted]}
+    rancher:    {per: 1,   counts: [bred, culled, sheared]}
     trader:     {per: 2,   counts: [trades]}
-    courier:    {per: 256, counts: [moved]}
-    guard:      {per-day: 5}
+    courier:    {per: 128, counts: [moved]}
+    guard:      {per-day: 10}
 residents:
   max-per-kingdom: 10
   invite-cost: {BREAD: 16}
