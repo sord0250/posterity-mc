@@ -10,8 +10,8 @@ speed all day, so one lumberjack filled a chest with logs in two days.
 names, skins and beds, and talk to you, but they don't work. Work is done by **workers** contracted from
 the **NPC Banking Association (NPCBA)**, a guild with a website. You pay for a contract with **coins**, and
 coins come only from handing the NPCBA materials that can't be farmed. Every log, ore or block placed
-costs coins, and each player can earn only a fixed number of coins a week. That fixes the most NPC
-work any player can get in a week.
+costs coins, priced at about the playing time the work would have taken you. Workers take the boring
+work off your hands, but they never make the game easier than playing it.
 
 ---
 
