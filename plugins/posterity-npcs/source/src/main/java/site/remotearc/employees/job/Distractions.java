@@ -91,11 +91,23 @@ public final class Distractions {
      * just stands about, looking round).
      */
     static Task relax(Worker w) {
+        return relax(w, true);
+    }
+
+    /**
+     * {@code hangoutFirst}: the evening, when everyone heads for a hangout spot
+     * (within 150 blocks) if there is one, most of the time.
+     */
+    static Task relax(Worker w, boolean hangoutFirst) {
         if (!w.e.isLoaded()) return null;
         Random r = w.random();
         Personality p = w.e.personality;
         Distraction own = null;
-        if (p != null && w.settings().personalitiesEnabled && w.job.wandersHome(w)
+        if (hangoutFirst && r.nextInt(3) < 2) {
+            Hangouts.Spot spot = Hangouts.find(w);
+            if (spot != null) own = new Hangout(spot.at(), spot.label(), ticks(r) * 3);
+        }
+        if (own == null && p != null && w.settings().personalitiesEnabled && w.job.wandersHome(w)
                 && trait(w, p, r) instanceof Distraction d) own = d;
         if (own == null) {
             Block c = nearestBlock(w, LIT_CAMPFIRE);
@@ -156,8 +168,20 @@ public final class Distractions {
             label = "Sleeping";
         }
 
+        /** An NPCBA worker's bedroll for the night: a flat hay bale under it, gone in the morning. */
+        private org.bukkit.entity.BlockDisplay bedroll;
+
         @Override
         void start(Worker w) {
+            if (w.e.job.isWork()) {
+                // NPCBA workers have no home: they roll out a bedroll where they are, at work.
+                Location l = w.e.location;
+                bed = new Vector(l.getX(), l.getY(), l.getZ());
+                float yaw = l.getYaw();
+                faceFoot = org.bukkit.block.BlockFace.values()[Math.floorMod(Math.round(yaw / 90f), 4) == 0 ? 2
+                        : Math.floorMod(Math.round(yaw / 90f), 4) == 1 ? 3 : Math.floorMod(Math.round(yaw / 90f), 4) == 2 ? 0 : 1];
+                return;
+            }
             var h = w.e.house;
             if (h != null && h.world.equals(w.world().getName()) && loaded(w.world(), h.bed.x(), h.bed.z())) {
                 Block head = h.bed.block(w.world());
@@ -219,14 +243,34 @@ public final class Distractions {
                 w.moveTo(bed.getX(), bed.getY(), bed.getZ());
                 if (faceFoot != null) w.lookAt(bed.getX() + faceFoot.getModX(), bed.getY(), bed.getZ() + faceFoot.getModZ());
             }
+            if (w.e.job.isWork() && bedroll == null) layBedroll(w);
             pose(w, Pose.SLEEPING);
             return Result.RUNNING;
+        }
+
+        private void layBedroll(Worker w) {
+            Location at = w.e.location.clone();
+            boolean alongX = faceFoot == org.bukkit.block.BlockFace.EAST || faceFoot == org.bukkit.block.BlockFace.WEST;
+            float sx = alongX ? 1.9f : 0.9f, sz = alongX ? 0.9f : 1.9f;
+            // Centred under the sleeper's body (its head is at its position, the feet toward faceFoot).
+            double cx = faceFoot == null ? 0 : faceFoot.getModX() * 0.5, cz = faceFoot == null ? 0 : faceFoot.getModZ() * 0.5;
+            Location corner = new Location(at.getWorld(), at.getX() + cx - sx / 2, at.getY() - 0.02, at.getZ() + cz - sz / 2);
+            bedroll = at.getWorld().spawn(corner, org.bukkit.entity.BlockDisplay.class, d -> {
+                d.setPersistent(false);
+                d.setBlock(Material.HAY_BLOCK.createBlockData());
+                d.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
+                        new org.joml.Vector3f(sx, 0.18f, sz), new org.joml.Quaternionf()));
+            });
         }
 
         @Override
         public void end(Worker w) {
             super.end(w);
             release();
+            if (bedroll != null) {
+                bedroll.remove();
+                bedroll = null;
+            }
         }
 
         private void release() {

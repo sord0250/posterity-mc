@@ -176,6 +176,10 @@ final class EmployeeListener implements Listener {
         Player p = ev.getPlayer();
         Employee e = plugin.manager().byEntity(clicked);
         if (e == null) return;
+        if (e.job == site.remotearc.employees.job.JobType.CITIZEN && plugin.citizens() != null) {
+            plugin.citizens().talk(p, e);   // anyone can talk to a citizen; its rulers also get Manage
+            return;
+        }
         if (plugin.manager().canManage(p, e)) {
             site.remotearc.employees.gui.EmployeeCard.show(plugin, p, e);
         } else {

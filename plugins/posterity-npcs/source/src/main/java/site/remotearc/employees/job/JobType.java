@@ -27,7 +27,17 @@ public enum JobType {
     TRADER("Villager Trader", Material.EMERALD, Material.EMERALD, List.of("trader", "villager", "villagertrader", "villager_trader"),
             "Works your trading hall: makes the trades you pick (e.g. 32 sticks for an emerald) whenever the villager has stock."),
     COURIER("Courier", Material.BUNDLE, Material.CHEST_MINECART, List.of("hauler", "carrier", "porter", "delivery"),
-            "Carries items between chests on the routes you give it: logs to the smelter, ores to your sorting room, anything to your base.");
+            "Carries items between chests on the routes you give it: logs to the smelter, ores to your sorting room, anything to your base."),
+    /** Not a job: a citizen of a kingdom, who just lives there (see citizen.Citizens). Never hired, never offered by the NPCBA. */
+    CITIZEN("Citizen", Material.POPPY, Material.RED_BED, List.of("resident"),
+            "Lives in your kingdom: wanders, gossips, visits the hangout spots and sleeps in its own bed. Doesn't work.");
+
+    /** The jobs the NPCBA hires out (everything but CITIZEN). */
+    public static final List<JobType> WORK = java.util.Arrays.stream(values()).filter(t -> t != CITIZEN).toList();
+
+    public boolean isWork() {
+        return this != CITIZEN;
+    }
 
     private final String display;
     private final Material defaultTool;

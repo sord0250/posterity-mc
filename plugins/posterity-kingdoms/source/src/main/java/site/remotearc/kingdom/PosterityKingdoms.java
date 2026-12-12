@@ -42,8 +42,7 @@ public final class PosterityKingdoms extends JavaPlugin {
         } catch (NoClassDefFoundError noVault) {
             economy = null;
         }
-        if (economy == null) getLogger().warning("No Vault economy provider: /kingdom money won't work.");
-
+        
         kingdoms = new Kingdoms(this);
         KingdomCommand cmd = new KingdomCommand(this);
         PluginCommand pc = getCommand("kingdom");
@@ -99,5 +98,22 @@ public final class PosterityKingdoms extends JavaPlugin {
         if (p == null || !p.isEnabled()) return null;
         Kingdom k = p.kingdoms.of(player);
         return k == null ? null : k.owner;
+    }
+
+    /**
+     * For other plugins (Posterity NPCs keeps NPCBA workers away from other
+     * kingdoms' Cores): every kingdom's Core, one string each,
+     * "name;ownerUuid;world;x;y;z". Plain strings, so the caller needs none
+     * of this plugin's classes.
+     */
+    public static java.util.List<String> kingdomCores() {
+        PosterityKingdoms p = instance;
+        if (p == null || !p.isEnabled()) return java.util.List.of();
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (Kingdom k : p.kingdoms.all()) {
+            if (k.world == null) continue;
+            out.add(k.name + ";" + k.owner + ";" + k.world + ";" + k.coreX + ";" + k.coreY + ";" + k.coreZ);
+        }
+        return out;
     }
 }

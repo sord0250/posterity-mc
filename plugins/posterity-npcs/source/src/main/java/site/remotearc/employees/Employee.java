@@ -31,7 +31,12 @@ public final class Employee {
 
     public final UUID id;
     public final UUID owner;
-    public final JobType job;
+    /** Not final: an NPC moved over to the new system becomes a CITIZEN (see Migration). */
+    public JobType job;
+    /** The NPCBA contract this worker is on (see npcba.Guild), or null: a citizen, or not a guild worker. */
+    public String contract;
+    /** A citizen's lore, rolled once: where it grew up, what it used to do, a quirk. Empty for workers. */
+    public final List<String> lore = new ArrayList<>();
     public String name;
     public Skin skin;
     public WorkArea area;

@@ -14,9 +14,9 @@ import site.remotearc.employees.storage.VirtualChestsBridge;
 import site.remotearc.employees.util.Msg;
 
 /**
- * ArcEmployees: hire NPC workers (skinned Mannequins) who farm, run tree
- * farms, mine, quarry, build schematics, smelt and ranch, deliver to
- * VirtualChests, and eat from a pantry instead of drawing wages.
+ * ArcEmployees: NPCs as skinned Mannequins. Workers (lumberjacks, farmers,
+ * miners, builders...) are hired from the NPCBA on prepaid contracts paid in
+ * coins; citizens live in kingdoms, chat and gossip.
  */
 public final class ArcEmployees extends JavaPlugin {
 
@@ -46,6 +46,8 @@ public final class ArcEmployees extends JavaPlugin {
     private site.remotearc.employees.board.Avatars avatars;
     private VillagerHiring villagerHiring;
     private Greeter greeter;
+    private site.remotearc.employees.npcba.Npcba npcba;
+    private site.remotearc.employees.citizen.Citizens citizens;
 
     @Override
     public void onEnable() {
@@ -94,6 +96,9 @@ public final class ArcEmployees extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        citizens = new site.remotearc.employees.citizen.Citizens(this);
+        npcba = new site.remotearc.employees.npcba.Npcba(this);
+        Migration.run(this);   // once: the old employees become citizens (see Migration)
         manager.start();
         ledger.start();
         boards = new ControlBoards(this);
@@ -172,6 +177,14 @@ public final class ArcEmployees extends JavaPlugin {
         }
         getServer().getPluginManager().registerEvents(guide, this);
         guide.start();
+        citizens.start();
+        npcba.start();
+        PluginCommand nc = getCommand("npcba");
+        if (nc != null) {
+            var npcbaCmd = new site.remotearc.employees.npcba.NpcbaCommand(npcba);
+            nc.setExecutor(npcbaCmd);
+            nc.setTabCompleter(npcbaCmd);
+        }
         EmployeesCommand command = new EmployeesCommand(this);
         PluginCommand pc = getCommand("employees");
         if (pc != null) {
@@ -184,6 +197,8 @@ public final class ArcEmployees extends JavaPlugin {
     public void onDisable() {
         site.remotearc.employees.gui.OutOfBody.stopAll();   // everyone back in their bodies first
         site.remotearc.employees.build.PlanMode.stopAll();
+        if (npcba != null) npcba.stop();
+        if (citizens != null) citizens.stop();
         if (guide != null) guide.stop();
         if (trades != null) trades.stop();
         if (web != null) web.stop();
@@ -242,6 +257,21 @@ public final class ArcEmployees extends JavaPlugin {
             cfg.set("blueprints.upload-url", "");
             changed = true;
         }
+        // The NPCBA replaced hiring with food and tools: those settings are gone.
+        for (String old : java.util.List.of("food", "hiring", "max-employees-per-player", "max-employees-per-kingdom",
+                "villager-hiring.villagers-only", "villager-hiring.settler-expire-days")) {
+            if (cfg.isSet(old)) {
+                cfg.set(old, null);
+                changed = true;
+            }
+        }
+        for (site.remotearc.employees.job.JobType t : site.remotearc.employees.job.JobType.values()) {
+            String path = "jobs." + t.key() + ".hire-items";
+            if (cfg.isSet(path)) {
+                cfg.set(path, null);
+                changed = true;
+            }
+        }
         var defaults = cfg.getDefaults();
         if (defaults != null) {
             for (String key : defaults.getKeys(true)) {
@@ -263,6 +293,7 @@ public final class ArcEmployees extends JavaPlugin {
     void reloadSettings() {
         reloadConfig();
         if (homeCatalog != null) homeCatalog.reload();
+        if (citizens != null) citizens.gossip().reload();
         migrateConfig();
         settings = new Settings(getConfig(), getLogger());
         Msg.setCurrency(settings.currency);
@@ -298,6 +329,8 @@ public final class ArcEmployees extends JavaPlugin {
     public site.remotearc.employees.board.Avatars avatars() { return avatars; }
     public Greeter greeter() { return greeter; }
     public VillagerHiring villagerHiring() { return villagerHiring; }
+    public site.remotearc.employees.npcba.Npcba npcba() { return npcba; }
+    public site.remotearc.employees.citizen.Citizens citizens() { return citizens; }
 
     /**
      * Called by Kingdoms &amp; Claims (ArcEstate), by reflection, when a player founds a
@@ -323,7 +356,7 @@ public final class ArcEmployees extends JavaPlugin {
     }
 
     /**
-     * Called by PosterityKingdoms, by reflection, to show how many NPCs a
+     * Called by PosterityKingdoms, by reflection, to show how many citizens a
      * kingdom has on its info screen. Neither plugin needs the other.
      */
     public static int employeesInKingdom(String kingdom) {
@@ -332,9 +365,9 @@ public final class ArcEmployees extends JavaPlugin {
         return (int) p.manager.countInKingdom(kingdom);
     }
 
-    /** Called by PosterityKingdoms, by reflection, to show the cap alongside the count on its info screen. */
+    /** Called by PosterityKingdoms, by reflection, to show the citizen cap alongside the count on its info screen. */
     public static int maxPerKingdom() {
         ArcEmployees p = getPlugin(ArcEmployees.class);
-        return !p.isEnabled() || p.settings == null ? 0 : p.settings.maxPerKingdom;
+        return !p.isEnabled() || p.citizens == null ? 0 : p.citizens.maxPerKingdom();
     }
 }

@@ -8,15 +8,15 @@
 A Paper plugin for hiring NPC employees who do the repetitive work on a survival server: chopping
 trees, farming, mining, quarrying, building (and repairing) schematics, smelting, ranching, guarding,
 villager trading, carrying things between chests and keeping you company as a bodyguard. They
-deliver to your VirtualChests, can sell what they make to a merchant, and aren't paid: they eat food
-from a pantry chest, keep a working day (work, an evening off, a night's sleep) and show what they're
-doing over their heads.
+deliver to your VirtualChests, can sell what they make to a merchant, keep a working day (work, an
+evening off, a night's sleep on a bedroll) and show what they're doing over their heads.
 
-Employees are **hired from the world's own villagers**: shift-right-click a grown-up villager and
-pick a job. The villager becomes the employee, standing where it stood. (Hiring villagers is free for
-now.) Each employee is a vanilla **Mannequin**: a player-shaped entity with a real skin, a name and a job
-label. Mannequins have no AI of their own, so ArcEmployees moves them itself. Everyone works at the
-speed of a survival player with the same tool.
+Workers are **hired from the NPCBA** (NPC Banking Association) with **NPCBA Coins**, minted from
+diamonds and other rare materials, on a contract that ends when the work you paid for is done.
+Kingdoms also have **citizens**: villagers invited to live there, who don't work but sleep in their
+own bed, wander, and tell you the news. Each NPC is a vanilla **Mannequin**: a player-shaped entity
+with a real skin, a name and a label. Mannequins have no AI of their own, so ArcEmployees moves them
+itself. Everyone works at the speed of a survival player with the same tool.
 
 - Server: Paper 26.3 (Java 25).
 - Optional: **Vault** and an economy (EssentialsX) for selling to merchants (the market is off by
@@ -34,7 +34,7 @@ speed of a survival player with the same tool.
 6. [Supplies: where materials come from](#supplies-where-materials-come-from)
 7. [Building blueprints](#building-blueprints)
 8. [Selling and the market](#selling-and-the-market)
-9. [Food, the working day and status](#food-the-working-day-and-status)
+9. [The working day and status](#the-working-day-and-status)
 10. [Reports and profit](#reports-and-profit)
 11. [CoreProtect logging](#coreprotect-logging)
 12. [Control boards and the control panel](#control-boards-and-the-control-panel)
@@ -48,57 +48,77 @@ speed of a survival player with the same tool.
 
 ## Getting started
 
-1. Find a grown-up villager where the work is and **shift-right-click** it: a menu of jobs opens. Click
-   a job (and confirm) and the villager becomes your employee: it takes on a player's look (a skin) and
-   gets to work. Or look at the villager and type `/emp hire lumberjack`. Hiring a villager is free
-   for now (see [Hiring villagers](#hiring-villagers)).
-2. The new employee works in an area around where the villager stood (outlined in particles for a while).
-   Change it with your WorldEdit wand selection: `//wand`, select two corners, then
+1. Type `/npcba`. You start with 10 coins (`/npcba deposit` mints more from diamonds). Click
+   **Open the NPCBA website** and hire a worker: pick a job and how much work (Small / Medium / Large,
+   or an exact amount), or `/npcba hire lumberjack small`.
+2. When a worker is free you get a **[Start here]** message: stand where the work is and click it
+   (`/npcba start`). The worker walks over and works in an area around that spot (outlined in particles
+   for a while). Change it with your WorldEdit wand selection: `//wand`, select two corners, then
    `/emp area <name> worldedit` (or the **Work area** button in their menu).
 3. Their output goes to a VirtualChests chest (`/chest 10` for the first lumberjack, and so on; see
    [chest groups](#chest-groups)). Open it from their menu.
-4. Right-click an employee, or use `/emp`, to manage them.
+4. Right-click a worker, or use `/emp`, to manage them. When the contract ends, what they carried
+   goes to your storage and anything left over to your `/npcba mailbox`.
 
 `/emp` is short for `/employees`; `/staff` and `/arcemployees` work too. `/emp help` lists commands;
 `/emp help <job>` (e.g. `/emp help lumberjack`) shows just the commands for that job.
 
-### Hiring villagers
+### The NPCBA
 
-- **Who can be hired:** any grown-up villager that came to the world the normal way: generated with a
-  village, born there, or cured from a zombie villager. Not babies, sleeping villagers, ones on a lead
-  or riding something, ones in a trader's [stall](#trading-hall-stalls-traders), ones on someone else's
-  land (ArcEstate), or ones from spawn eggs or commands (`villager-hiring.natural-only`). Shift-right-
-  clicking with a name tag or lead in hand still names or leashes it as usual.
-- **What happens:** the villager is taken out of the world and an employee takes its place: a Mannequin
-  with one of the game's player skins (change it in its menu, or `/emp skin`). It keeps the villager's
-  name tag as its name if it had one, otherwise it gets a name from the list in `config.yml`. Its trades
-  are gone: it works for you now.
-- **Cost:** the villager asks for the **tools of the job** (`jobs.<job>.hire-items`: an iron hoe for a
-  farmer, an iron pickaxe for a miner...) and **food** (`hiring.food`, 16 bread, plus 2 more for every
-  employee you already have, up to 64). Pick a job and a window shows the villager's offer, with a tick
-  or a cross by each thing so you see what you're missing. The tools become theirs; the food goes into
-  their food store. A kingdom's settlers are free.
-- **Reserving:** can't afford it yet? Click **Reserve for me** in that window. The villager walks to
-  its bed and waits there, standing still and unhurt, for `hiring.reserve-days` (7) real days; only you
-  can hire it meanwhile. Shift-right-click it when you're back to see the offer again (or **Let them
-  go**). Up to `hiring.max-reserved` (3) at a time.
-- **The village refills:** `villager-hiring.replenish.delay-minutes` (20) after a hire, a baby villager is
-  born where it stood, so villages don't empty out. Only up to the number of villagers that were round
-  that spot (`radius`, 48 blocks) before the hire, never more, and never past `max-villagers-nearby`
-  (30). If nobody is near the village then, it happens next time its chunk is loaded. Waiting babies are
-  kept in `villager-hiring.yml` over restarts.
-- **Kingdom settlers:** with Kingdoms & Claims (ArcEstate) installed, founding your **first** kingdom
-  (`/kingdom found`) brings `villager-hiring.kingdom-settlers` (2) settler villagers to the Core, with
-  name tags. Only the founder can hire them (shift-right-click, pick a job), it's free, and it works
-  wherever they've wandered. They can't be hurt until they're hired, and hiring them doesn't bring a
-  baby villager (they didn't come from a village). Disbanding and founding again brings no more:
-  each player gets settlers once (kept in `villager-hiring.yml`). `0` turns settlers off.
-- **Firing:** a fired employee that was a villager turns back into a grown-up villager where it stands
-  (`release-on-fire`). It can be hired again (keeping its old name), but that doesn't refill its village
-  a second time.
-- **Only villagers:** with `villager-hiring.villagers-only` (on), hiring someone out of nothing where you
-  stand (`/emp hire <job>` with no villager in front of you, or the **Hire someone** menu) is for admins
-  only; everyone else is pointed to a villager.
+- **Coins.** An NPCBA Coin is a gold-tinted nether star (stacks to 64). The tint comes from a small
+  resource pack the server offers on join (`npcba.offer-resource-pack`); players who decline still see
+  the name "NPCBA Coin". A natural nether star is never a coin. Coins can't be used in crafting, an
+  anvil, a smithing table or a grindstone, can't be traded to villagers, and aren't picked up by mobs
+  or workers.
+- **Deposits** (`/npcba deposit`, survival mode only): diamond 1 coin, diamond block 9, ancient debris
+  2, netherite scrap 2, netherite ingot 8, echo shard 2. Renamed items are refused. Each player can
+  mint up to `npcba.weekly-limit` (100) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
+  once.
+- **Mailbox** (`/npcba mailbox`): refunds, what a worker left behind, coins that didn't fit.
+- **Roster.** The guild has twice as many workers as players active in the last 14 days (10 to 40,
+  `npcba.roster`), at least one per job, the rest following what was hired most. Spare workers
+  retrain into the jobs people are queueing for. `/npcba roster` lists them.
+- **Contracts.** Paid up front; at least 2 coins. Up to 2 per player (`npcba.contracts-per-player`).
+  No free worker of that job? You join its queue and get a [Start here] message when one is free.
+  Coins are drawn as the work gets done (every 5 seconds); the contract ends when it's used up, when
+  you cancel it (`/npcba cancel <worker>`, or End contract on its card), or when you haven't been
+  online for `npcba.end-after-offline-days` (7). Unused coins come back to your mailbox. `/npcba topup`
+  adds coins to a running contract.
+- **Prices** (`npcba.prices`, work per coin): lumberjack 20 logs, farmer 40 crops, miner 10 ores,
+  quarry 50 blocks, builder 100 blocks, smelter 320 items, rancher 10 animals, trader 20 trades,
+  courier 1280 items, bodyguard 1 Minecraft day.
+- **Enchantment orders:** `/npcba enchant <trader> <enchantment> [level]` has a trader worker watch
+  its librarians for that book (it rerolls unlocked ones), and buy it with its emeralds when one
+  turns up. 1 coin, 3 for the top level, 5 for prized ones (mending, frost walker...), charged only
+  when it's found. Curses can't be ordered.
+- **Rules for workers:** they never mine diamond ore, ancient debris or diamond/netherite blocks, never
+  pick up coins or bank materials, and never work (or run courier routes to chests) within 150 blocks
+  of another kingdom's Core.
+- **The books** (`/npcba admin info`): coins minted vs spent. If more have been spent than were ever
+  minted, admins get a dupe alarm on join. `/npcba admin give|take <player> <n>`.
+- **The website** (`/npcba` → link): Hire (job cards with the size buttons, an exact-amount box and
+  per-blueprint builder prices), My contracts, Roster, Me (coins, weekly limit, mailbox, history).
+  It reads and takes coins only from your inventory while you're online.
+
+### Citizens
+
+- **Inviting:** shift-right-click a natural villager (from a village, born or cured; not from a spawn
+  egg) while you rule a kingdom. It costs `citizens.invite-bread` (16) bread and a free bed with a roof
+  over it within `citizens.bed-radius` (128) blocks of your Core (you click the bed). Up to
+  `citizens.max-per-kingdom` (10) per kingdom. Its village gets a baby villager in its place later
+  (`villager-hiring.replenish`).
+- **Talking:** right-click a citizen: its name and trait, a line of its own lore (rolled once) and a
+  line of gossip (who was seen or died, what the workers are doing, other citizens, other kingdoms,
+  the weather or moon, the NPCBA), with **More news** and **Bye**. The gossip comes from templates in
+  `plugins/ArcEmployees/gossip.yml`.
+- **Manage** (rulers only): Rename, Change skin, Move to another bed, Ask to leave (it turns back into a
+  villager).
+- **Kingdom settlers:** founding your first kingdom brings `villager-hiring.kingdom-settlers` (2)
+  citizens to its Core, without a bed yet.
+- **Cheap on the server:** citizens never keep chunks loaded and only think while a player is within
+  `citizens.think-radius` (64) blocks.
+- **The old employees:** on the first start with the NPCBA, every existing employee became a citizen
+  (same name, skin and bed); its tools, backpack and food went to its owner's mailbox, with 10 coins.
 
 ---
 
@@ -272,8 +292,8 @@ loaded. Only plain items (nothing renamed or enchanted) are carried. A courier h
 own.
 
 ### Homes
-Every employee needs a home. Without one they're **homeless**: they still work, but unhappily and
-at 75% speed (`homes.homeless-work-speed`). Their label says "homeless" and their menu shows it.
+Every citizen wants a bed of its own (workers sleep on a bedroll and need no home). A citizen
+without one shows "no bed" on its label and boards.
 
 **From the NPC Homes catalog:** the **Home** button in their menu (or `/emp house <name>`) lists the
 catalog's houses. Click one and it's placed where you stand as ghost blocks; **[Turn 90°]**,
@@ -371,9 +391,9 @@ after it. Click a job icon to see only that job. The bottom row has:
 | Control panel | Link buttons and levers to actions |
 | Merchant prices | Today's sell prices |
 
-Clicking an employee opens their **card**: a window with what they're doing now, their food, home,
-mood and working day, where they work and deliver, and buttons for the everyday things (work area,
-storage, pantry, home, backpack, pause, go to them, bring them here, fire). **More settings…** opens
+Clicking an employee opens their **card**: a window with what they're doing now, their contract,
+where they work and deliver, and buttons for the everyday things (work area, storage, backpack,
+pause, go to them, bring them here, end contract). **More settings…** opens
 their full menu: the job's own settings (filter, build, herd size, trades), no-work zones, supplies,
 skin, rename, selling, recent problems and the rest. Closing a
 backpack or chest you opened from a menu takes you back to it. Anything that needs typing (a name, a
@@ -389,9 +409,8 @@ float invisibly over the employee's site, flying about (space up, shift down) fo
 **Left-click** where you look to drop a corner; the outline stretches to wherever you look, with its
 size shown, until you **left-click** again. Quarry miners and miners then take a depth: **scroll the
 mouse wheel** (down is deeper) and left-click to confirm. **Right-click** (holding anything) goes back
-a step; **F** (swap hands) cancels. Either way you snap back into your body. Storage and pantry chests
-can be picked the same way (**Pick a chest from above** in the storage menu, **Pick from above** in
-the pantry window): left-click the chest.
+a step; **F** (swap hands) cancels. Either way you snap back into your body. Storage chests
+can be picked the same way (**Pick a chest from above** in the storage menu): left-click the chest.
 
 While out of your body you can't be hurt or hurt anything, pick things up, open anything or use
 commands, other players can't see you, and you can't float more than 96 blocks from where you
@@ -768,46 +787,20 @@ shows what it sold in the last 24 hours, all time, and its latest sales; the
 
 ---
 
-## Food, the working day and status
-
-**Food instead of wages.** Employees aren't paid. Each keeps a small food store and eats
-`food.points-per-day` (11) food points every Minecraft day: an item's food points are its nutrition
-plus saturation, as for a player, so a bread (11) is about a day and a cooked steak (20.8) nearly two.
-When the store drops under a day's worth they take enough for three days from their **pantry**: the
-chest you set with **Pantry** on their card (or `/emp pantry <name> chest` looking at it,
-`/emp pantry <name> vc <n>` for a /chest), otherwise wherever they deliver. With nothing left at all
-they eat anything edible in their backpack. Out of food, they stop and show **⚠ Too hungry to work**
-until there's food again. They never eat rotten flesh, spider eyes, golden apples and the like
-(`food.never-eat`). Paused and resting employees eat nothing. `/emp pantry <name>` shows how many
-days they have.
+## The working day and status
 
 **The working day** (`schedule`): they work from 6:00 to 18:00 on the Minecraft clock, relax in the
-evening (their own pastime, a campfire, a chat, a stroll) and sleep from 21:00: in their home's bed if
-they have one and can get there, otherwise where they are. Guards and bodyguards are on duty day and
+evening (their own pastime, a campfire, a chat, a stroll, or a hangout spot within 150 blocks) and
+sleep from 21:00: citizens in their bed, workers on a bedroll at their work spot. Guards and bodyguards are on duty day and
 night (`schedule.night-shift-jobs`). `schedule.enabled: false` has everyone work around the clock.
-
-**Mood:** an employee without a home is unhappy and works slower (`homes.homeless-work-speed`). The
-card shows their mood and why.
 
 **Status over their heads:** under each employee's name is one line saying what they're doing right
 now, with a symbol and a colour: ⚒ working, ☾ sleeping, ☕ relaxing, ❤ their personality got the better
-of them, ⌛ idle, ✋ paused, ⚠ trouble (hungry, chest full, stuck). "· unhappy: no home" is added while
-they're homeless. The same line heads their card, the `/emp` list (where anyone in trouble is listed
+of them, ⌛ idle, ✋ paused, ⚠ trouble (chest full, stuck). The same line heads their card, the `/emp` list (where anyone in trouble is listed
 first, under **Needs attention**) and the status board.
 
-**Nobody online:** employees rest while nobody is on the server (`rest-when-server-empty`),
-showing "Resting" until someone joins. To keep one working while everyone's away, authorize it in
-its menu (**Rests/Works while nobody's on**) or with `/emp away <name> work` (`rest` undoes it).
-It eats while it works, so keep its pantry stocked.
-
-| Job | Asks for (plus food) | Job | Asks for (plus food) |
-|---|---|---|---|
-| Lumberjack | iron axe | Builder | iron pickaxe, iron shovel |
-| Farmer | iron hoe | Smelter | furnace |
-| Miner | iron pickaxe | Rancher | 2 leads, shears |
-| Quarry | iron pickaxe, iron shovel | Guard | iron sword |
-| Trader | book and quill | Bodyguard | iron sword, shield |
-| Courier | bundle | | |
+**Nobody online:** workers rest while nobody is on the server (`rest-when-server-empty`),
+showing "Resting" until someone joins. They aren't billed while resting.
 
 ---
 
@@ -992,7 +985,11 @@ planner. For BlueMap's web map next to it, set up nginx (`deploy/map-nginx.conf`
 | Command | |
 |---|---|
 | `/emp` | The employees menu |
-| `/emp hire <job> [name]` | Hire the villager you're looking at (or shift-right-click it); with no villager, admins hire someone where they stand |
+| `/npcba` · `/npcba deposit \| mailbox \| roster \| contracts` | The NPCBA: coins, deposits, mailbox, the guild, your contracts |
+| `/npcba hire <job> <small\|medium\|large\|coins>` · `start [worker]` · `topup <worker> <coins>` · `cancel <worker>` | Hire and run contracts |
+| `/npcba enchant <trader> <enchantment> [level]` | Enchantment orders |
+| `/npcba admin give\|take <player> <n> \| info` | Admin: coins, the bank's books |
+| `/emp hire <job> [name]` | Admin: create an NPC where you stand (free) |
 | `/emp list` · `/emp jobs` · `/emp info <name>` | Who works for you, what jobs exist, one employee's details |
 | `/emp area <name> worldedit \| radius <r> \| pos1 \| pos2 \| bedrock \| show \| tp [nw\|ne\|sw\|se]` | Work area; `tp` takes you to the middle or a corner |
 | `/emp move <name>` · `/emp tp <name>` | Bring them (and their area) to you · go to them |
@@ -1016,7 +1013,6 @@ planner. For BlueMap's web map next to it, set up nginx (`deploy/map-nginx.conf`
 | `/emp link <action>` · `/emp unlink` | Buttons and levers |
 | `/emp pause\|resume\|toggle <name>` · `/emp pauseall \| resumeall \| toggleall` | Pausing |
 | `/emp follow <bodyguard>` · `/emp stay <bodyguard>` | Bodyguard follows you / guards its post |
-| `/emp away <name> work \| rest` | Keep working while nobody's online, or rest (the default) |
 | `/emp trades <trader>` | Pick the villager trades a trader makes |
 | `/emp craft <trader> on \| off \| never [add\|remove <item>]` | Trader crafting, and what it never crafts with |
 | `/emp route <courier> add <from> <to> [items...] [keep <n>] [stock <n>] \| remove <n> \| clear \| list` | Courier routes; from and to: a `/chest` number, `look` (the container you look at) or `x,y,z` |
@@ -1026,7 +1022,7 @@ planner. For BlueMap's web map next to it, set up nginx (`deploy/map-nginx.conf`
 | `/emp roam <miner> on \| off \| back` | Miner moves on when mined out / stays / goes back to its first area |
 | `/emp avatar <name> [remove]` · `/emp avatars [remove]` | Avatars for your control room |
 | `/emp skin <name> <player> \| default [skin] [slim] \| texture <ns:path>` | Looks |
-| `/emp rename <name> <new>` · `/emp pantry <name> [chest | vc <n> | storage]` · `/emp fire <name>` | |
+| `/emp rename <name> <new>` · `/emp fire <name>` (ends a worker's contract) | |
 | `/emp all` · `/emp reload` | Admin: everyone's employees · reload config.yml |
 | `/emp config <setting> [value]` | Admin: see or change any config.yml setting in game (saved and applied at once; tab completes the names) |
 
@@ -1043,19 +1039,19 @@ existing file automatically on startup. The main knobs:
 
 | Setting | Default | |
 |---|---|---|
-| `max-employees-per-player` | 2 | Admins aren't limited. A kingdom founder's 2 free settlers fill it |
-| `max-employees-per-kingdom` | 6 | Everyone in a kingdom together; admins aren't limited |
-| `villager-hiring.villagers-only`, `natural-only`, `release-on-fire` | true, true, true | See [Hiring villagers](#hiring-villagers) |
-| `villager-hiring.replenish.enabled`, `delay-minutes`, `radius`, `max-villagers-nearby` | true, 20, 48, 30 | Baby villagers replacing hired ones |
+| `npcba.weekly-limit`, `starter-coins`, `contracts-per-player`, `end-after-offline-days` | 100, 10, 2, 7 | See [The NPCBA](#the-npcba) |
+| `npcba.roster.min`, `max`, `per-active-player` | 10, 40, 2 | The guild's size |
+| `npcba.prices.<job>` | 20, 40, 10... | Work one coin buys |
+| `npcba.offer-resource-pack` | true | Offer the coin's gold tint on join |
+| `citizens.max-per-kingdom`, `invite-bread`, `bed-radius`, `think-radius` | 10, 16, 128, 64 | See [Citizens](#citizens) |
+| `villager-hiring.natural-only`, `release-on-fire`, `kingdom-settlers` | true, true, 2 | Which villagers can be invited; settlers |
+| `villager-hiring.replenish.enabled`, `delay-minutes`, `radius`, `max-villagers-nearby` | true, 20, 48, 30 | Baby villagers replacing invited ones |
 | `keep-work-sites-loaded` | true | Chunk tickets on work areas |
 | `walk-speed` | 0.2 | Blocks per tick (a player walks ~0.216) |
-| `rest-when-server-empty` | true | Employees rest while nobody's online (unless told to work away) |
-| `food.points-per-day`, `top-up-below-days`, `top-up-to-days`, `never-eat` | 11, 1, 3, rotten flesh... | See [Food](#food-the-working-day-and-status) |
-| `hiring.food`, `food-amount`, `food-extra-per-employee`, `food-max` | BREAD, 16, 2, 64 | Food a villager asks for to be hired |
-| `hiring.reserve-days`, `max-reserved` | 7, 3 | Reserving villagers you can't hire yet |
+| `rest-when-server-empty` | true | Workers rest while nobody's online |
 | `schedule.enabled`, `work-start`, `work-end`, `sleep-start`, `night-shift-jobs` | true, 6, 18, 21, guard and bodyguard | The working day (Minecraft clock hours) |
 | `jobs.trader.never-craft-with` | diamonds, netherite... | What new traders never craft with |
-| `jobs.<job>.hire-items`, `tool`, `work-speed` | | Per job; `hire-items` is what a villager asks for (`[IRON_HOE]`, `[LEAD 2, SHEARS]`); `work-speed: 2.0` is twice a player |
+| `jobs.<job>.tool`, `work-speed` | | Per job; `work-speed: 2.0` is twice a player |
 | `jobs.<job>.area-radius`, `area-below`, `area-above`, `max-area-size`, `max-area-height` | | Hiring area and limits |
 | `jobs.lumberjack.auto-plant`, `spacing`, `row-spacing`, `reserve` | true, 3, 5, 64 | |
 | `jobs.miner.targets`, `x-ray`, `keep-tunnel-blocks` | ores, false, false | |

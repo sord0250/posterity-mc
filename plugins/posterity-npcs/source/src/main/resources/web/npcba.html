@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NPCBA · NPC Banking Association</title>
+<style>
+  :root { --bg:#15191c; --card:#1d2226; --card2:#232a2f; --line:#2c3338; --text:#e7ebe8; --dim:#9aa5a0; --ok:#2fbf71; --bad:#e5534b; --gold:#f2c14e; --accent:#3ea6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { font-size:20px; margin:0; } header h1 span { color:var(--gold); }
+  .purse { display:flex; gap:16px; flex-wrap:wrap; color:var(--dim); font-size:14px; } .purse b { color:var(--gold); font-size:16px; }
+  nav { display:flex; gap:4px; padding:8px 16px; border-bottom:1px solid var(--line); overflow-x:auto; }
+  nav button { background:none; border:0; color:var(--dim); font:inherit; padding:8px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; }
+  nav button.on { background:var(--card2); color:var(--text); font-weight:600; }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  .msg { padding:10px 14px; border-radius:8px; margin-bottom:12px; display:none; }
+  .msg.bad { display:block; background:#3a1d1c; border:1px solid var(--bad); }
+  .msg.ok { display:block; background:#173322; border:1px solid var(--ok); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
+  .job { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; cursor:pointer; }
+  .job.on { border-color:var(--gold); background:var(--card2); }
+  .job h3 { margin:0 0 2px; font-size:16px; } .job .small { color:var(--dim); font-size:13px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; margin-top:16px; }
+  .card { background:var(--card); border:2px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; }
+  .card.exact { border-color:var(--accent); }
+  .card h4 { margin:0; font-size:17px; } .card .coins { font-size:22px; color:var(--gold); font-weight:700; }
+  .card .units { color:var(--dim); font-size:14px; }
+  .card input { width:100%; padding:8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  button.go { margin-top:auto; background:var(--ok); color:#06160d; border:0; border-radius:8px; padding:9px; font:inherit; font-weight:700; cursor:pointer; }
+  button.go:disabled { background:var(--line); color:var(--dim); cursor:default; }
+  button.alt { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
+  button.danger { background:none; color:var(--bad); border:1px solid var(--bad); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .panel h3 { margin:0 0 4px; }
+  .bar { height:10px; background:var(--bg); border-radius:6px; overflow:hidden; margin:8px 0; } .bar i { display:block; height:100%; background:var(--gold); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .row input, .row select { padding:7px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .dim { color:var(--dim); font-size:14px; }
+  table { width:100%; border-collapse:collapse; } td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:14px; } th { color:var(--dim); font-weight:500; }
+  .free { color:var(--ok); }
+  h2 { font-size:18px; margin:20px 0 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>NPCBA</span> · NPC Banking Association</h1>
+  <div class="purse" id="purse">Loading…</div>
+</header>
+<nav id="tabs">
+  <button data-tab="hire" class="on">Hire</button>
+  <button data-tab="contracts">My contracts</button>
+  <button data-tab="roster">Roster</button>
+  <button data-tab="me">Me</button>
+</nav>
+<main>
+  <div class="msg" id="msg"></div>
+  <section id="hire">
+    <p class="dim">Pick a job, then how much work. Coins come from your inventory in the game, so be online. Unused coins come back when the contract ends.</p>
+    <div class="grid" id="jobs"></div>
+    <div id="sizes"></div>
+  </section>
+  <section id="contracts" hidden></section>
+  <section id="roster" hidden></section>
+  <section id="me" hidden></section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt = n => Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toString();
+  let me = null, jobs = null, pick = null, busy = false;
+
+  async function call(name, body) {
+    const opts = body ? { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Arc-Map':'1' }, body:JSON.stringify(body) } : {};
+    const r = await fetch('api/npcba/' + name, opts);
+    const j = await r.json().catch(() => ({ error:'The server sent something odd.' }));
+    if (r.status === 401) { say('Signed out. Type /npcba in the game for a new link.', true); throw new Error('signed out'); }
+    if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+    return j;
+  }
+  function say(text, bad) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (bad ? 'bad' : 'ok'); if (!bad) setTimeout(() => m.className = 'msg', 5000); }
+
+  async function act(name, body, done) {
+    if (busy) return; busy = true;
+    try { me = await call(name, body); purse(); say(done); renderContracts(); renderMe(); await loadJobs(); }
+    catch (e) { if (e.message !== 'signed out') say(e.message, true); }
+    finally { busy = false; }
+  }
+
+  function purse() {
+    const c = me.online ? `<span>On you: <b>${me.coins}</b> coins</span>` : `<span>You're not in the game: coins are read from your inventory when you are.</span>`;
+    $('purse').innerHTML = `${c}<span>Minted this week: ${me.weeklyUsed}/${me.weeklyLimit}</span><span>Contracts: ${me.contracts.length}/${me.maxContracts}</span>`
+      + (me.mailbox ? `<span>Mailbox: ${me.mailbox} (in game: /npcba mailbox)</span>` : '');
+  }
+
+  // ── hire ─────────────────────────────────────────────
+  async function loadJobs() {
+    jobs = await call('jobs');
+    $('jobs').innerHTML = jobs.jobs.map(j => `<div class="job${pick === j.key ? ' on' : ''}" data-job="${j.key}"><h3>${esc(j.name)}</h3>
+      <div class="small">1 coin = ${fmt(j.unitsPerCoin)} ${esc(j.unit)}</div>
+      <div class="small ${j.free ? 'free' : ''}">${j.free ? j.free + ' free' : 'All busy' + (j.queue ? ` · ${j.queue} queued` : ' · you\'d be first in the queue')}</div></div>`).join('');
+    document.querySelectorAll('.job').forEach(el => el.onclick = () => { pick = el.dataset.job; loadJobs(); });
+    renderSizes();
+  }
+
+  function renderSizes() {
+    const j = jobs.jobs.find(x => x.key === pick);
+    if (!j) { $('sizes').innerHTML = '<p class="dim" style="margin-top:16px">Pick a job above.</p>'; return; }
+    const units = c => fmt(c * j.unitsPerCoin);
+    let html = `<h2>${esc(j.name)}</h2><p class="dim">${esc(j.description)}</p><div class="cards">`;
+    for (const s of jobs.sizes) {
+      html += `<div class="card"><h4>${s.label}</h4><div class="coins">${s.coins} coins</div><div class="units">${units(s.coins)} ${esc(j.unit)}</div>
+        <button class="go" data-coins="${s.coins}" data-label="${s.label}">Hire for ${s.coins} coins</button></div>`;
+    }
+    html += `<div class="card exact"><h4>Exact amount</h4><input id="exact" type="number" min="1" step="1" placeholder="How many ${esc(j.unit)}?">
+      <div class="coins" id="exactCoins">–</div><div class="units" id="exactUnits">Type how much work you want; the price rounds up to whole coins (at least ${jobs.minCoins}).</div>
+      <button class="go" id="exactGo" disabled>Hire</button></div>`;
+    if (j.key === 'builder') {
+      for (const b of jobs.blueprints) {
+        html += `<div class="card"><h4>${esc(b.name)}</h4><div class="coins">${b.coins} coins</div><div class="units">up to ${b.blocks} blocks placed (the most it can cost)</div>
+          <button class="go" data-blueprint="${esc(b.name)}">Hire for ${b.coins} coins</button></div>`;
+      }
+    }
+    $('sizes').innerHTML = html + '</div>';
+    document.querySelectorAll('#sizes button.go[data-coins]').forEach(b => b.onclick = () =>
+      act('hire', { job:j.key, coins:+b.dataset.coins, label:b.dataset.label }, `Hired a ${j.name.toLowerCase()}. Watch the game chat for [Start here].`));
+    document.querySelectorAll('#sizes button.go[data-blueprint]').forEach(b => b.onclick = () =>
+      act('hire', { job:j.key, blueprint:b.dataset.blueprint }, `Hired a builder for ${b.dataset.blueprint}.`));
+    const ex = $('exact');
+    ex.oninput = () => {
+      const u = Math.ceil(+ex.value || 0);
+      const c = u > 0 ? Math.max(jobs.minCoins, Math.ceil(u / j.unitsPerCoin - 1e-9)) : 0;
+      $('exactCoins').textContent = c ? c + ' coins' : '–';
+      $('exactUnits').textContent = u > 0 ? `${u} ${j.unit}` : 'Type how much work you want.';
+      $('exactGo').disabled = !c; $('exactGo').textContent = c ? `Hire for ${c} coins` : 'Hire';
+    };
+    $('exactGo').onclick = () => act('hire', { job:j.key, units:Math.ceil(+ex.value), label:'Exact amount' }, `Hired a ${j.name.toLowerCase()}.`);
+  }
+
+  // ── contracts ────────────────────────────────────────
+  function renderContracts() {
+    const el = $('contracts');
+    if (!me.contracts.length) { el.innerHTML = '<p class="dim">No contracts. Hire someone on the Hire tab.</p>'; return; }
+    el.innerHTML = me.contracts.map(c => {
+      const pct = Math.min(100, c.units ? 100 * c.done / c.units : 0);
+      const who = c.worker ? `${esc(c.worker)} the ${esc(c.jobName.toLowerCase())}` : `A ${esc(c.jobName.toLowerCase())}`;
+      const state = c.state === 'queued' ? `Queued: number ${c.queuePosition}. Your ${c.paid} coins are held; leaving the queue gives them back.`
+        : c.state === 'ready' ? `Ready. In the game, stand where they should work and type <b>/npcba start ${esc(c.worker)}</b>.`
+        : `${fmt(c.done)} of ${fmt(c.units)} ${esc(c.unit)} · ${fmt(c.charged)} of ${c.paid} coins used`;
+      let extra = '';
+      if (c.job === 'trader' && c.state === 'active') {
+        extra = `<div class="row"><span class="dim">Order a book:</span><input id="en-${c.id}" placeholder="mending" size="12"><input id="lv-${c.id}" type="number" min="1" max="5" value="1" style="width:60px">
+          <button class="alt" data-order="${c.id}">Order</button><span class="dim">1 coin · top level 3 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 5 · paid when bought</span></div>`
+          + (c.orders.length ? `<div class="dim">Waiting for: ${c.orders.map(esc).join(', ')}</div>` : '');
+      }
+      return `<div class="panel"><h3>${who}</h3><div class="dim">${esc(c.label)}</div><div class="bar"><i style="width:${pct}%"></i></div><div>${state}</div>${extra}
+        <div class="row"><input id="tu-${c.id}" type="number" min="1" value="5" style="width:80px"><button class="alt" data-topup="${c.id}">Top up</button>
+        <button class="danger" data-cancel="${c.id}">${c.state === 'queued' ? 'Leave the queue' : 'Cancel'}</button></div></div>`;
+    }).join('');
+    el.querySelectorAll('[data-topup]').forEach(b => b.onclick = () => act('topup', { id:b.dataset.topup, coins:+$('tu-' + b.dataset.topup).value }, 'Topped up.'));
+    el.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { if (confirm('End this contract? Unused coins come back to you.')) act('cancel', { id:b.dataset.cancel }, 'Ended. Unused coins are on their way back.'); });
+    el.querySelectorAll('[data-order]').forEach(b => b.onclick = () => act('order', { id:b.dataset.order, enchant:$('en-' + b.dataset.order).value.trim().replace(/ /g, '_'), level:+$('lv-' + b.dataset.order).value }, 'Ordered.'));
+  }
+
+  // ── roster ───────────────────────────────────────────
+  async function renderRoster() {
+    const r = await call('roster');
+    $('roster').innerHTML = `<p class="dim">${r.size} workers for ${r.activePlayers} active players (2 each, 10 to 40). One of every job; the rest follow what people hire most.</p>
+      <table><tr><th>Name</th><th>Job</th><th>Trait</th><th>Now</th></tr>${r.workers.map(w => `<tr><td>${esc(w.name)}</td><td>${esc(w.job)}</td><td>${esc(w.trait)}</td>
+      <td class="${w.status === 'Free' ? 'free' : ''}">${esc(w.status)}${w.notes.length ? `<div class="dim">${w.notes.map(esc).join('<br>')}</div>` : ''}</td></tr>`).join('')}</table>`;
+  }
+
+  // ── me ───────────────────────────────────────────────
+  function renderMe() {
+    const pct = Math.min(100, 100 * me.weeklyUsed / Math.max(1, me.weeklyLimit));
+    const resets = me.weeklyResets ? new Date(me.weeklyResets).toLocaleString() : 'now';
+    $('me').innerHTML = `<div class="panel"><h3>${esc(me.name)}</h3>
+      <div>${me.online ? `On you: <b style="color:var(--gold)">${me.coins}</b> coins` : 'Not in the game right now.'}</div>
+      <div class="dim" style="margin-top:8px">Minted this week: ${me.weeklyUsed} of ${me.weeklyLimit} (a rolling 7 days; room comes back from ${esc(resets)})</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="dim">Deposit diamonds in the game with /npcba deposit: diamond 1 · diamond block 9 · netherite ingot 8 · ancient debris, netherite scrap, echo shard 2.</div></div>
+      <h2>History</h2><table>${me.history.map(h => `<tr><td class="dim">${new Date(h.at).toLocaleString()}</td><td>${esc(h.text)}</td></tr>`).join('') || '<tr><td class="dim">Nothing yet.</td></tr>'}</table>`;
+  }
+
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+    for (const t of ['hire', 'contracts', 'roster', 'me']) $(t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === 'roster') renderRoster().catch(e => say(e.message, true));
+  });
+
+  async function refresh() {
+    try { me = await call('me'); purse(); renderContracts(); renderMe(); } catch (e) { if (e.message !== 'signed out') say(e.message, true); }
+  }
+  refresh().then(loadJobs).catch(e => say(e.message, true));
+  setInterval(refresh, 10000);
+})();
+</script>
+</body>
+</html>

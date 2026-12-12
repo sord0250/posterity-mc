@@ -99,7 +99,7 @@ public final class ChestGroups {
         if (newStart < 1) return "Chest numbers start at 1.";
         int oldStart = start(owner, job), size = size();
         if (newStart == oldStart) return "That group already starts at " + newStart + ".";
-        for (JobType t : JobType.values()) {
+        for (JobType t : JobType.WORK) {
             if (t == job) continue;
             int s = start(owner, t);
             if (newStart < s + size && s < newStart + size) {

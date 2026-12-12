@@ -3,13 +3,18 @@ version: '${project.version}'
 main: site.remotearc.employees.ArcEmployees
 api-version: '26.3'
 authors: [ArcEmployees]
-description: Hire your world's villagers as NPC employees who farm, chop, mine, quarry, build schematics, smelt and ranch.
+description: NPC workers hired from the NPCBA (farm, chop, mine, quarry, build, smelt, ranch, trade, carry) and citizens who live in your kingdom.
 softdepend: [Vault, VirtualChests, Essentials, WorldEdit, CoreProtect, ArcEstate, ArcShop, BlueMap]
 commands:
   employees:
     description: Manage your employees.
-    usage: /employees [help|hire|list|info|area|storage|filter|supply|build|blueprints|herd|skin|rename|pause|resume|move|fire]
+    usage: /employees [help|list|info|area|storage|filter|supply|build|blueprints|herd|skin|rename|pause|resume|move]
     aliases: [emp, staff, arcemployees]
+    permission: employees.use
+  npcba:
+    description: The NPC Banking Association - coins, the bank, and hiring workers.
+    usage: /npcba [deposit|mailbox|start|cancel|contracts|hire|topup|enchant|roster|admin]
+    aliases: [bank, coins]
     permission: employees.use
   sort:
     description: Sort nearby chests (and virtual chests) by category, put things away, tidy.

@@ -134,13 +134,9 @@ public final class Worker {
         return job.toolFor(this, b);
     }
 
-    /**
-     * How fast it works compared to a survival player: the job's work-speed,
-     * slowed while it's homeless (unhappy).
-     */
+    /** How fast it works compared to a survival player: the job's work-speed. */
     public double workSpeed() {
-        double s = jobSettings().workSpeed();
-        return plugin.manager().homeless(e) ? s * settings().homelessWorkSpeed : s;
+        return jobSettings().workSpeed();
     }
 
     /** A survival player can right-click (place, plant, pick) about once every 4 ticks. */
@@ -258,26 +254,6 @@ public final class Worker {
             job.tick(this);
         } catch (RuntimeException ex) {
             plugin.getLogger().log(Level.WARNING, e.name + " hit an error in the background", ex);
-        }
-
-        // Food: it eats as the day goes by, and tops up from its pantry when it runs low.
-        if (site.remotearc.employees.Food.enabled(plugin)) {
-            e.food = Math.max(0, e.food - site.remotearc.employees.Food.perTick(plugin));
-            if (cooldownReady("food", 100) || (e.food <= 0 && cooldownReady("food-hungry", 40))) {
-                site.remotearc.employees.Food.topUp(plugin, e);
-            }
-            if (e.food <= 0) {
-                String hungry = "Too hungry to work: no food in " + site.remotearc.employees.Food.pantryName(plugin, e);
-                if (state != State.HUNGRY) {
-                    interrupt();
-                    // Tells the owner (chat, or mail when offline) and logs it once.
-                    plugin.manager().notifyOwner(e, "<red>" + e.name + " is too hungry to work.</red> <gray>Put some food in "
-                            + site.remotearc.employees.gui.Describe.esc(site.remotearc.employees.Food.pantryName(plugin, e)) + ".", true);
-                    e.status = hungry;
-                }
-                show(hungry, State.HUNGRY);
-                return;
-            }
         }
 
         // The working day: off duty in the evening and at night.
@@ -430,6 +406,7 @@ public final class Worker {
     private Task choose() {
         Task distraction = Distractions.check(this);
         if (distraction != null) return distraction;
+        if (!e.job.isWork()) return job.next(this);   // a citizen: no deliveries, pick-ups or home building
         Task homeWork = HomeWork.check(this);
         if (homeWork != null) return homeWork;
         // A following bodyguard stays with its owner: it never walks back to a chest at its post to
@@ -1102,8 +1079,27 @@ public final class Worker {
     private List<WorkArea> zones = List.of();
     private int zonesVersion = -1;
 
-    /** False inside one of its no-work zones: it doesn't break, place, harvest, fight or pick up there. */
+    /** The owner's kingdom, looked up at most once a minute (for the 150-block rule). */
+    private String ownKingdom;
+    private long ownKingdomAt = -1_000_000;
+
+    /**
+     * NPCBA workers never work within 150 blocks of another kingdom's Core
+     * (with no land claims, this keeps them out of the neighbours' bases).
+     */
+    public boolean nearForeignCore(int x, int z) {
+        if (e.contract == null) return false;
+        long t = System.currentTimeMillis();
+        if (t - ownKingdomAt > 60_000) {
+            ownKingdom = plugin.kingdomBridge().kingdomOf(e.owner);
+            ownKingdomAt = t;
+        }
+        return plugin.kingdomBridge().foreignCoreNear(ownKingdom, world().getName(), x, z, 150) != null;
+    }
+
+    /** False inside one of its no-work zones (or, for an NPCBA worker, near another kingdom's Core): it doesn't break, place, harvest, fight or pick up there. */
     public boolean mayWork(int x, int y, int z) {
+        if (nearForeignCore(x, z)) return false;
         var zp = plugin.zonePresets();
         if (zonesVersion != zp.version()) {
             zones = zp.boxes(e);

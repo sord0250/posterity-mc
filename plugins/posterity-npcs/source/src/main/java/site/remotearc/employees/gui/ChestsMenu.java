@@ -35,7 +35,7 @@ public final class ChestsMenu extends Menu {
         ChestGroups g = plugin.chestGroups();
         Map<Integer, List<String>> uses = g.uses(owner);
         int slot = 10;
-        for (JobType t : JobType.values()) {
+        for (JobType t : JobType.WORK) {
             List<String> lore = new ArrayList<>();
             int start = g.start(owner, t), inUse = 0;
             for (int n = start; n < start + g.size(); n++) {

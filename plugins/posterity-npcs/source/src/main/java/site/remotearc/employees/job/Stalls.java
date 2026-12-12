@@ -216,6 +216,17 @@ public final class Stalls {
                 }
                 return new StallTask(st, v, i + 1, true);
             }
+            if (st.want != null && offers(v, st.want) && w.plugin().npcba() != null && w.plugin().npcba().isOrder(w.e, st.want)) {
+                // An NPCBA order: it buys the book itself (paid only now); not ready yet keeps the order open.
+                if (!w.plugin().npcba().orderFound(w.e, st, v)) {
+                    idle.accept("Found " + st.want + " at stall " + (i + 1) + ": waiting for the emeralds and book to buy it");
+                    continue;
+                }
+                st.want = null;
+                TRIES.remove(st.stand.key());
+                w.plugin().manager().markDirty();
+                continue;
+            }
             if (st.want != null && offers(v, st.want)) {
                 w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " found " + st.want + " at stall " + (i + 1)
                         + ". Trade with it once to lock the offer in (rerolling only works on villagers nobody has traded with).", true);

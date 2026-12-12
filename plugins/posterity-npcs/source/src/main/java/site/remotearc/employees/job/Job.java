@@ -108,6 +108,7 @@ public interface Job {
             case BODYGUARD -> new BodyguardJob();
             case TRADER -> new TraderJob();
             case COURIER -> new CourierJob();
+            case CITIZEN -> new CitizenJob();
         };
     }
 }

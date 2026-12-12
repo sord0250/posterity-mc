@@ -274,11 +274,7 @@ public final class ControlBoards {
                         .append(Component.text(e.name, NamedTextColor.WHITE))
                         .append(Component.text("  " + cut(site.remotearc.employees.Activity.text(e), chars - e.name.length() - 5),
                                 kind == site.remotearc.employees.Activity.Kind.PROBLEM ? NamedTextColor.GOLD : NamedTextColor.GRAY));
-                if (plugin.manager().homeless(e)) out.append(Component.text("  · no home", NamedTextColor.GOLD));
-                if (site.remotearc.employees.Food.enabled(plugin) && e.food > 0
-                        && site.remotearc.employees.Food.days(plugin, e.food + site.remotearc.employees.Food.inPantry(plugin, e)) < 1) {
-                    out.append(Component.text("  · food runs out today", NamedTextColor.GOLD));
-                }
+                if (plugin.manager().homeless(e)) out.append(Component.text("  · no bed", NamedTextColor.GOLD));
                 double[] sold = e.soldToday();
                 if (sold[1] > 0) out.append(Component.text("  · sold " + (long) sold[0] + " for "
                         + site.remotearc.employees.util.Msg.money(sold[1]) + " today", NamedTextColor.GREEN));

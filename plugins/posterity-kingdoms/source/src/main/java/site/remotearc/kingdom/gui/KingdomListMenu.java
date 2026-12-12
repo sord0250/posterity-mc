@@ -74,7 +74,7 @@ public final class KingdomListMenu {
                 + (k.world.equals("world") ? "" : " in " + Msg.esc(k.world)) + " <dark_gray>·</dark_gray> <white>" + where(k, me));
         int npcs = (int) site.remotearc.kingdom.EmployeesBridge.call("employeesInKingdom", -1,
                 java.lang.invoke.MethodType.methodType(int.class, String.class), k.name);
-        if (npcs >= 0) lines.add("<gray>NPCs: <white>" + npcs);
+        if (npcs >= 0) lines.add("<gray>Citizens: <white>" + npcs);
         lines.add("<gray>Flag: <white>" + (k.flagBase == null ? "none yet" : "yes (anyone in it can buy a copy)"));
         lines.add("<gray>Founded: <white>" + DATE.format(Instant.ofEpochMilli(k.since)));
 

@@ -1,0 +1,74 @@
+# What citizens talk about. Each list is a set of ways to say one kind of
+# news; a citizen picks one at random. Words in {braces} are filled in from
+# what actually happened. Edit freely: /employees reload picks changes up.
+# Citizens never give coordinates: directions are only ever "to the north".
+
+# A player of their kingdom who's been away a while. {player}, {when} ("3 days ago").
+player-seen:
+  - "Haven't seen {player} about since {when}. Hope they're all right."
+  - "{player} was last round here {when}, if you're looking for them."
+  - "Someone said {player} hasn't been home since {when}."
+
+# A player of their kingdom who died. {player}, {how} ("was slain by a zombie"), {when}.
+player-died:
+  - "Did you hear? {player} {how}, {when}. Terrible business."
+  - "Poor {player}. {how_cap}, {when}, they say."
+  - "{player} {how} {when}. Mind yourself out there."
+
+# An NPCBA worker on a contract in their kingdom. {worker}, {job}, {done}, {unit}, {owner}.
+worker:
+  - "That {job} {worker} has done {done} {unit} for {owner} so far. Works hard, that one."
+  - "{worker} the {job}? {done} {unit} for {owner} already, I heard."
+  - "I watched {worker} at work for {owner} today. {done} {unit}, and not a word of complaint."
+
+# Another citizen of their kingdom. {citizen}, {does} ("follows any sheep that wanders by").
+citizen:
+  - "Have you met {citizen}? {does_cap}, every chance they get."
+  - "{citizen}? Lovely, but they {does}. Every. Single. Day."
+  - "Between you and me, {citizen} {does}. Bless them."
+
+# Another kingdom, by name only. {kingdom}, {direction} ("to the north").
+kingdom:
+  - "Folk say {kingdom} lies somewhere {direction}. Never been myself."
+  - "A trader told me {kingdom} is growing. Somewhere {direction}, they reckon."
+  - "{kingdom}? Out {direction}, I think. Mind you, I get lost going to the well."
+
+# The NPCBA. {roster} (workers on its books), {busy} (the job hired most), {short} (a job with nobody free).
+npcba:
+  - "The NPCBA has {roster} workers on its books now. Busy lot."
+  - "Everyone's hiring {busy}s from the NPCBA these days."
+  - "Try getting a {short} from the NPCBA right now. Not a free one to be had."
+  - "My cousin wanted to join the NPCBA. You need a diamond to your name just to get in the door, apparently."
+
+# Weather, the moon and raids.
+rain:
+  - "Wet enough for you? The crops'll be happy, at least."
+  - "This rain. My roof's been dripping since dawn."
+thunder:
+  - "Listen to that thunder. Stay inside if you know what's good for you."
+  - "Storms like this bring out the worst sort. Keep your door shut tonight."
+clear:
+  - "Lovely day for it, isn't it?"
+  - "Not a cloud in the sky. Good day for a walk."
+full-moon:
+  - "Full moon tonight. The slimes'll be out in the swamps."
+  - "Big moon tonight. Makes me restless."
+new-moon:
+  - "No moon tonight. Dark as a cave out there."
+raid:
+  - "Did you see the banners? Raiders, close by. Ring the bell if they come!"
+  - "Pillagers about. I'm staying indoors till it's over."
+
+# Anything else that happened (the NPCBA retraining a worker, a worker finishing up). {text}.
+news:
+  - "Did you hear? {text}"
+  - "{text} That's what I heard, anyway."
+  - "Word is: {text}"
+
+# When there's nothing else to say.
+small-talk:
+  - "Have you tried the bread around here? Life-changing."
+  - "Between you and me, I think the chickens are plotting something."
+  - "You ever wonder what's at the bottom of the world?"
+  - "I heard there's a village somewhere with a golem that dances."
+  - "My knees can tell when it's going to rain. They're never wrong."

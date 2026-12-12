@@ -396,6 +396,12 @@ final class JobCommands {
                         items.addAll(got);
                     }
                 }
+                String far = mgr().foreignChest(e, from);
+                if (far == null) far = mgr().foreignChest(e, to);
+                if (far != null) {
+                    Msg.error(s, far);
+                    return;
+                }
                 e.routes.add(new Employee.Route(from, to, items, keep, stock));
                 routesChanged(e);
                 Msg.send(s, "<green>Route " + e.routes.size() + ": <white>" + Describe.esc(e.routes.getLast().describe())
@@ -1003,7 +1009,7 @@ final class JobCommands {
                 else Msg.send(p, "<green>The " + job.display().toLowerCase() + " group is now /chest " + g.range(p.getUniqueId(), job) + ".");
             }
             case "list" -> {
-                for (JobType t : JobType.values()) Msg.send(p, "<gold>" + t.display() + "s</gold> <gray>/chest " + g.range(p.getUniqueId(), t));
+                for (JobType t : JobType.WORK) Msg.send(p, "<gold>" + t.display() + "s</gold> <gray>/chest " + g.range(p.getUniqueId(), t));
             }
             default -> new site.remotearc.employees.gui.ChestsMenu(plugin, p.getUniqueId(), null).open(p);
         }

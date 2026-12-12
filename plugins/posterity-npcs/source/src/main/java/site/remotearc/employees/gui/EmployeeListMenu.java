@@ -98,7 +98,6 @@ public final class EmployeeListMenu extends Menu {
                 lore.add(site.remotearc.employees.Activity.mini(plugin, e));
                 String detail = e.worker == null ? null : e.worker.detail();
                 if (detail != null) lore.add("<gray>" + Describe.esc(detail.length() > 44 ? detail.substring(0, 43) + "…" : detail));
-                if (site.remotearc.employees.Food.enabled(plugin)) lore.add(Describe.foodLine(plugin, e));
                 lore.add("<yellow>Click to see " + e.name);
                 button(r * 9 + 1 + i, head(e, "<gold>" + e.name + " <gray>(" + e.job.display() + ")", lore),
                         (p, click) -> EmployeeCard.show(plugin, p, e));
@@ -154,12 +153,13 @@ public final class EmployeeListMenu extends Menu {
         button(48, icon(Material.ENDER_CHEST, "<aqua>Chests", List.of(
                 "<gray>Which /chest numbers your employees",
                 "<gray>use, grouped by job.", "", "<yellow>Click to view")), (p, c) -> new ChestsMenu(plugin, owner == null ? p.getUniqueId() : owner, this).open(p));
-        button(49, glow(icon(Material.EMERALD, "<green>Hire someone", plugin.settings().villagersOnly ? List.of(
-                "<gray>Employees are hired from villagers:",
-                "<gray>shift-right-click a grown-up villager",
-                "<gray>and pick a job. They ask for the", "<gray>job's tools and some food.", "", "<yellow>Click to see the jobs") : List.of(
-                "<gray>Pick a job; they start work",
-                "<gray>where you're standing.", "", "<yellow>Click to choose a job"))), (p, c) -> new HireMenu(plugin, this).open(p));
+        button(49, glow(icon(Material.NETHER_STAR, "<gold>Hire from the NPCBA", List.of(
+                "<gray>Workers are hired from the NPC Banking",
+                "<gray>Association, paid in coins up front.",
+                "<gray>Citizens: sneak and right-click a villager.", "", "<yellow>Click for the NPCBA"))), (p, c) -> {
+            p.closeInventory();
+            p.performCommand("npcba");
+        });
         button(50, icon(Material.LEVER, "<aqua>Control panel", List.of(
                 "<gray>Make a button or lever in your base",
                 "<gray>pause everyone, open menus and more.", "", "<yellow>Click to set one up")), (p, c) -> new LinkMenu(plugin, this).open(p));

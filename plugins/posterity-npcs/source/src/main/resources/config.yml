@@ -2,15 +2,53 @@
 
 currency-symbol: "$"
 
-# How many employees one player may have (admins are not limited). A new
-# kingdom's founder gets two free settlers (villager-hiring.kingdom-settlers),
-# which fill exactly these two places.
-max-employees-per-player: 2
+# The NPCBA (NPC Banking Association). Players deposit diamonds and other rare
+# materials for NPCBA Coins (a gold nether star, 1 coin = 1 diamond) and spend
+# them on contracts with the NPCBA's guild of workers: /npcba, or its website.
+npcba:
+  # Coins one player can mint in any 7 days (the starter coins don't count).
+  weekly-limit: 100
+  # Coins every player gets once, the first time they join.
+  starter-coins: 10
+  # Contracts one player can have at once (queued ones count).
+  contracts-per-player: 2
+  # A contract whose owner hasn't been online for this many days ends,
+  # with the unused coins refunded to their mailbox.
+  end-after-offline-days: 7
+  # Offer the small resource pack that tints the coin gold (players can say no).
+  offer-resource-pack: true
+  # The guild's size: per-active-player workers for every player seen in the
+  # last 14 days, kept between min and max. Every job has at least one worker;
+  # the rest follow what players hired most in the last 14 days.
+  roster:
+    min: 10
+    max: 40
+    per-active-player: 2
+  # How much of each job's work one coin buys (bodyguard: Minecraft days on duty).
+  prices:
+    lumberjack: 20      # logs cut
+    farmer: 40          # crops harvested
+    miner: 10           # ores mined
+    quarry: 50          # blocks dug
+    builder: 100        # blocks placed or repaired
+    smelter: 320        # items smelted
+    rancher: 10         # animals bred, sheared, milked...
+    trader: 20          # trades made
+    courier: 1280       # items carried
+    bodyguard: 1        # days on duty
 
-# How many employees one kingdom (PosterityKingdoms) may have in total, counting everyone
-# in it, not just the one hiring (admins are not limited). Players share kingdoms
-# (/kingdom addruler), so three players at 2 each fill a kingdom's 6.
-max-employees-per-kingdom: 6
+# Citizens: the people who live in a kingdom. They don't work: they sleep in
+# their bed, wander, chat, and tell you the news when you talk to them.
+# Invite one by shift-right-clicking a villager (in your kingdom's land).
+citizens:
+  # Citizens one kingdom may have.
+  max-per-kingdom: 10
+  # Bread an invitation costs.
+  invite-bread: 16
+  # A new citizen needs a free bed with a roof over it this close to the Core.
+  bed-radius: 128
+  # Citizens only move and think while a player is this close (saves the server).
+  think-radius: 64
 
 # Personalities. Every employee gets one random trait when hired (the owner
 # doesn't choose it), e.g. "Absolutely loves sheep" or "Loves to swim". Now and
@@ -21,17 +59,12 @@ personalities:
   # How long they stay focused between two distractions (varies +-30%).
   calm-minutes: 8
 
-# Homes. Every employee needs one: without a home they're unhappy and work
-# slower. /employees house <name> (or Home in their menu) picks a house from
-# the NPC Homes catalog and places it where you stand; once it's built they
-# move in. Or look at a bed you built (with a roof over it) and run
-# /employees house <name>. Breaking the bed makes them homeless again.
+# Homes. A citizen's bed: shown with /employees house <name>. NPCBA workers
+# don't need one (they sleep on a bedroll where they work).
 # Admins fill the catalog with /employees homes add <blueprint> <id> [name];
 # the files go to plugins/ArcEmployees/blueprints/homes/.
 homes:
   enabled: true
-  # Work speed while homeless (0.75 = 75% of normal).
-  homeless-work-speed: 0.75
   # How much of a home site must be built (the bed included, with a roof over it) to move in.
   finished-percent: 90
   # An employee building its own home (/employees house <name> self on) takes a
@@ -39,35 +72,24 @@ homes:
   # its job has nothing to do.
   self-build-break-minutes: 5
 
-# Hiring villagers. Shift-right-click a grown-up villager (or look at one and
-# type /employees hire <job>) and pick a job: the villager asks for the tools
-# of the job and some food (see hiring below), and once you hand them over it
-# becomes an employee (a player-shaped NPC with a skin) standing where it stood.
+# Villagers. Shift-right-click a grown-up villager to invite it as a citizen
+# (see citizens above). Asking a citizen to leave turns it back into a villager.
 villager-hiring:
-  # Employees come only from villagers. /employees hire with no villager in
-  # front of you (an employee out of nothing, where you stand) is admins only.
-  villagers-only: true
-  # Only villagers that came to the world the normal way can be hired: from a
+  # Only villagers that came to the world the normal way can be invited: from a
   # generated village, born, or cured. Not ones from spawn eggs or commands.
   natural-only: true
-  # Firing an employee that was a villager turns it back into a villager where
-  # it stands (it can be hired again, but its village isn't refilled twice).
+  # A citizen asked to leave turns back into a villager where it stands.
   release-on-fire: true
   # With Kingdoms & Claims installed: founding your first kingdom brings this
-  # many settler villagers to its Core. Only the founder can hire them, for
-  # free, picking each one's job. 0 turns it off.
+  # many settlers to its Core as its first citizens. 0 turns it off.
   kingdom-settlers: 2
-  # A settler can't be hurt or zombie-converted until it's hired. Left alone
-  # this long (days), it stops being invulnerable instead of staying safe
-  # forever. 0 = never expires.
-  settler-expire-days: 7
   replenish:
-    # A hired villager's village gets a baby villager in its place, after a
+    # An invited villager's village gets a baby villager in its place, after a
     # delay, so villages don't empty out. Only up to the number of villagers
-    # that were there before the hire (never more), and never past the cap.
+    # that were there before (never more), and never past the cap.
     enabled: true
     delay-minutes: 20
-    # Blocks round the hiring spot that count as the village.
+    # Blocks round the villager's spot that count as the village.
     radius: 48
     max-villagers-nearby: 30
 
@@ -84,44 +106,10 @@ default-area-radius: 8
 # Blocks per tick an employee walks (a player walks about 0.216).
 walk-speed: 0.2
 
-# Employees rest while nobody is on the server, unless you told one to keep
-# working while everyone's away (its menu, or /employees away <name> work).
+# Workers and citizens rest while nobody is on the server.
 rest-when-server-empty: true
-# Tell offline owners about trouble (an employee too hungry to work) with
-# Essentials mail.
+# Tell offline owners about trouble with Essentials mail.
 mail-when-offline: true
-
-# Food. Employees aren't paid: they eat. Each one keeps a small store of food
-# and tops it up from its pantry: the chest you set with Set pantry in its
-# menu (or /employees pantry <name>), otherwise the chest it delivers to.
-# With nothing left to eat it stops working until there's food again.
-# An item's food points are its nutrition plus saturation, as for a player:
-# bread is 11, a cooked steak 20.8, a carrot 6.6, so better food lasts longer.
-food:
-  # Food points eaten per Minecraft day (20 minutes): 11 = one bread a day.
-  points-per-day: 11
-  # When its store drops under this many days of food it takes more from the
-  # pantry, enough for this many days.
-  top-up-below-days: 1
-  top-up-to-days: 3
-  # Never eaten, even when it's all there is.
-  never-eat: [ROTTEN_FLESH, SPIDER_EYE, POISONOUS_POTATO, PUFFERFISH, CHICKEN, SUSPICIOUS_STEW,
-              CHORUS_FRUIT, GOLDEN_APPLE, ENCHANTED_GOLDEN_APPLE]
-
-# What it takes to hire a villager: the tools of its trade (hire-items under
-# each job below) plus food. The tools become theirs; the food goes into their
-# food store. A kingdom's settlers are free.
-hiring:
-  food: BREAD
-  food-amount: 16
-  # A little more food for every employee you already have, up to food-max.
-  food-extra-per-employee: 2
-  food-max: 64
-  # Can't afford it yet? Reserve the villager: it goes and stands by its bed
-  # and waits for you (only you can hire it) for this many real days. 0 = for ever.
-  reserve-days: 7
-  # How many villagers one player may have reserved at once.
-  max-reserved: 3
 
 # The working day, in hours on the Minecraft clock (6 = sunrise, 18 = sunset,
 # 0 = midnight). Employees work from work-start to work-end, relax in the
@@ -141,8 +129,6 @@ schedule:
 # chops faster than an iron one.
 jobs:
   lumberjack:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [IRON_AXE]
     tool: IRON_AXE
     work-speed: 1.0
     # Saplings of each kind kept in the backpack for planting instead of delivered.
@@ -156,8 +142,6 @@ jobs:
     spacing: 3
     row-spacing: 5
   farmer:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [IRON_HOE]
     tool: IRON_HOE
     work-speed: 1.0
     # The most seeds of each kind kept for replanting instead of delivered. It keeps
@@ -169,8 +153,6 @@ jobs:
   # Hiring sets an area of area-radius around you, from area-below blocks under
   # you to area-above over you; /employees area <name> worldedit sets any box.
   miner:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [IRON_PICKAXE]
     tool: IRON_PICKAXE
     work-speed: 1.0
     area-radius: 24
@@ -192,8 +174,6 @@ jobs:
   # Digs out its whole area, layer by layer from the top, leaving a spiral
   # staircase along the wall. A quarry's filter lists items it throws away.
   quarry:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [IRON_PICKAXE, IRON_SHOVEL]
     tool: IRON_PICKAXE
     work-speed: 1.0
     # Hiring: a 9x9 hole from the block you stand on down area-below blocks.
@@ -208,8 +188,6 @@ jobs:
   # Builds blueprints (/employees blueprints) block by block, taking materials
   # from its backpack and its supply (/employees supply).
   builder:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [IRON_PICKAXE, IRON_SHOVEL]
     # Its tool tier: it carries a pickaxe, axe, shovel and hoe of this tier
     # and uses whichever clears a block fastest.
     tool: IRON_PICKAXE
@@ -226,8 +204,6 @@ jobs:
   # Keeps furnaces, smokers and blast furnaces in its area loaded, fuelled and
   # emptied. Smelting happens in the real furnaces at vanilla speed.
   smelter:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [FURNACE]
     tool: COAL
     work-speed: 1.0
     area-radius: 4
@@ -243,8 +219,6 @@ jobs:
   # kind, culls the oldest above it, shears sheep, milks into empty buckets
   # and collects eggs. Never touches named, tamed, leashed or baby animals.
   rancher:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [LEAD 2, SHEARS]
     tool: IRON_SWORD
     work-speed: 1.0
     herd-size: 10
@@ -263,8 +237,6 @@ jobs:
   # you and guards you the same way, within protect-radius; /employees stay
   # <name> sends it back to its post.
   bodyguard:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [IRON_SWORD, SHIELD]
     tool: IRON_SWORD
     work-speed: 1.0
     area-radius: 16
@@ -283,8 +255,6 @@ jobs:
   # whenever the villager has stock, paying from its backpack and your
   # storage. One trade per right-click (4 ticks). Villagers in its area.
   trader:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [WRITABLE_BOOK]
     tool: EMERALD
     work-speed: 1.0
     area-radius: 8
@@ -302,8 +272,6 @@ jobs:
   # Placed chests within walk-distance blocks are walked to; farther ones (or
   # other worlds) it takes a shortcut to. /chest numbers work from anywhere.
   courier:
-    # What a villager asks for to take this job (plus the food under hiring).
-    hire-items: [BUNDLE]
     tool: BUNDLE
     work-speed: 1.0
     area-radius: 3
@@ -312,7 +280,7 @@ jobs:
 # Selling: merchants (NPCs placed with /employees market place) buy items
 # from players, and from employees set to sell (/employees sell).
 # Off by default: merchants pay in money, which needs Vault and an economy
-# plugin (EssentialsX, for one). Employees don't need money: they eat.
+# plugin (EssentialsX, for one).
 market:
   enabled: false
   # Merchants pay this fraction of ArcShop's buy price (plugins/ArcShop/catalog.yml),

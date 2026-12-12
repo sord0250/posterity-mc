@@ -11,12 +11,12 @@ import site.remotearc.employees.Skin;
 import java.util.List;
 
 /** Pick one of the game's built-in skins, or copy a player's. */
-final class SkinMenu extends Menu {
+public final class SkinMenu extends Menu {
 
     private final Employee e;
     private final Menu back;
 
-    SkinMenu(ArcEmployees plugin, Employee e, Menu back) {
+    public SkinMenu(ArcEmployees plugin, Employee e, Menu back) {
         super(plugin, 4, Component.text(e.name + "'s skin"));
         this.e = e;
         this.back = back;
@@ -45,6 +45,6 @@ final class SkinMenu extends Menu {
             String who = ref(p, e);
             Prompt.ask(p, "Whose skin should " + e.name + " wear?", name -> run(p, "skin " + who + " " + name));
         });
-        button(27, back(), (p, c) -> back.open(p));
+        if (back != null) button(27, back(), (p, c) -> back.open(p));
     }
 }

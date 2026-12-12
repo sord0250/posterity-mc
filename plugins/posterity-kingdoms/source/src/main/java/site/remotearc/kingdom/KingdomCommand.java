@@ -1,7 +1,5 @@
 package site.remotearc.kingdom;
 
-import net.milkbowl.vault.economy.Economy;
-import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -20,7 +18,7 @@ import java.util.UUID;
 final class KingdomCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of("help", "list", "core", "info", "addruler", "removeruler", "leave", "delete", "flag", "hangouts", "rename", "movecore");
-    private static final List<String> ADMIN = List.of("money", "reload");
+    private static final List<String> ADMIN = List.of("reload");
 
     private final PosterityKingdoms plugin;
 
@@ -75,7 +73,6 @@ final class KingdomCommand implements TabExecutor {
             case "leave" -> leave(p);
             case "delete" -> delete(p, args, label);
             case "flag" -> flag(p, args);
-            case "money" -> money(p, args);
             case "hangouts", "hangout" -> hangouts(p, args);
             case "rename" -> rename(p, args);
             case "movecore", "move" -> moveCore(p);
@@ -87,13 +84,13 @@ final class KingdomCommand implements TabExecutor {
     private void help(CommandSender s, String label) {
         String c = "<gold>/" + label;
         s.sendMessage(Msg.parse(c + " core <name></white> <gray>- gives you a Kingdom Core (bedrock) to place; wherever you set it"
-                + " down becomes your kingdom's Core (and can't be broken), and its first two NPCs arrive free to hire (with Posterity NPCs installed)"));
+                + " down becomes your kingdom's Core (and can't be broken), and its first two citizens move in (with Posterity NPCs installed)"));
         s.sendMessage(Msg.parse(c + " list</white> <gray>- every kingdom, nearest first: who rules it, where its Core is,"
                 + " and a button that guides you there"));
         s.sendMessage(Msg.parse(c + " info [kingdom]</white> <gray>- bare: your own kingdom's screen, with buttons for most of"
                 + " this; named: that kingdom's rulers, Core and directions"));
         s.sendMessage(Msg.parse(c + " addruler | removeruler <player></white> <gray>- invite someone to co-rule your kingdom"
-                + " (they can hire NPCs for it and give orders to all of its NPCs, and you to theirs), or take that back;"
+                + " (they can invite and manage its citizens), or take that back;"
                 + " owner only, and they have to accept"));
         s.sendMessage(Msg.parse(c + " rename <name></white> <gray>- give your kingdom a new name (owner only)"));
         s.sendMessage(Msg.parse(c + " movecore</white> <gray>- get a Core Mover: place it and your kingdom's Core moves there (owner only)"));
@@ -101,9 +98,8 @@ final class KingdomCommand implements TabExecutor {
         s.sendMessage(Msg.parse(c + " delete [kingdom]</white> <gray>- disband your kingdom (or, for admins, anyone's)"));
         s.sendMessage(Msg.parse(c + " flag set</white> <gray>- make the banner in your hand your kingdom's flag design (owner only)"));
         s.sendMessage(Msg.parse(c + " flag buy</white> <gray>- a copy of your kingdom's flag for " + plugin.settings().flagEmeralds + " emeralds"));
-        s.sendMessage(Msg.parse(c + " hangouts</white> <gray>- name areas where your off-duty NPCs gather (needs Posterity NPCs)"));
+        s.sendMessage(Msg.parse(c + " hangouts</white> <gray>- name areas where citizens and off-duty workers gather (needs Posterity NPCs)"));
         if (admin(s)) {
-            if (plugin.hasEconomy()) s.sendMessage(Msg.parse(c + " money <amount></white> <gray>- give yourself money (economy stub, until merchants exist)"));
             s.sendMessage(Msg.parse(c + " reload</white> <gray>- reload config.yml"));
         }
     }
@@ -143,7 +139,7 @@ final class KingdomCommand implements TabExecutor {
 
     /**
      * With Posterity NPCs (ArcEmployees) installed, a player's first kingdom gets
-     * settler villagers at its Core, free for the founder to hire. Reached by
+     * settlers at its Core as its first citizens. Reached by
      * reflection, the way ArcEmployees reaches PosterityKingdoms.kingdomOf:
      * neither plugin needs the other, and without ArcEmployees nothing happens.
      */
@@ -290,7 +286,7 @@ final class KingdomCommand implements TabExecutor {
         invites.put(id, new Invite(k.id, System.currentTimeMillis() + INVITE_MS));
         Msg.send(p, "<gray>Invited " + Msg.esc(args[1]) + " to rule " + Msg.esc(k.name) + "; they have 5 minutes to accept.");
         online.sendMessage(Msg.parse("<gold>" + Msg.esc(p.getName()) + "</gold> <gray>wants you to help rule <gold>" + Msg.esc(k.name)
-                + "</gold> too (you'd hire NPCs for it and give orders to all of its NPCs). <white><click:run_command:'/kingdom acceptruler'>[Accept]</click></white>"
+                + "</gold> too (you could invite and manage its citizens). <white><click:run_command:'/kingdom acceptruler'>[Accept]</click></white>"
                 + " <dark_gray>(expires in 5 minutes)"));
     }
 
@@ -440,41 +436,11 @@ final class KingdomCommand implements TabExecutor {
         return true;
     }
 
-    /** A stand-in for a real economy: gives the sender money, until merchants (and real income) exist. */
-    private void money(Player p, String[] args) {
-        Economy econ = plugin.economy();
-        if (econ == null) {
-            Msg.error(p, "There's no economy on this server (Vault has no provider).");
-            return;
-        }
-        if (args.length < 2) {
-            Msg.error(p, "Usage: /kingdom money <amount>");
-            return;
-        }
-        double amount;
-        try {
-            amount = Double.parseDouble(args[1]);
-        } catch (NumberFormatException ex) {
-            Msg.error(p, "That's not a number.");
-            return;
-        }
-        if (amount <= 0) {
-            Msg.error(p, "Amount must be positive.");
-            return;
-        }
-        EconomyResponse r = econ.depositPlayer(p, amount);
-        if (!r.transactionSuccess()) {
-            Msg.error(p, "The deposit didn't go through: " + r.errorMessage);
-            return;
-        }
-        Msg.send(p, "<green>Gave you " + Msg.money(amount) + ".</green> <gray>(Temporary: there's no real economy yet.)");
-    }
-
     @Override
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String label, String @NotNull [] args) {
         if (args.length == 1) {
             List<String> opts = new ArrayList<>(SUBS);
-            if (admin(s)) opts.addAll(plugin.hasEconomy() ? ADMIN : List.of("reload"));
+            if (admin(s)) opts.addAll(ADMIN);
             return opts.stream().filter(o -> o.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && List.of("info", "delete").contains(args[0].toLowerCase(Locale.ROOT))) {

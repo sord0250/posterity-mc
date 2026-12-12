@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** A yes/no prompt. */
-final class ConfirmMenu {
+public final class ConfirmMenu {
 
     private final ArcEmployees plugin;
     private final String title;
@@ -16,7 +16,7 @@ final class ConfirmMenu {
     private final Consumer<Player> onNo;
 
     /** {@code title} is shown as plain text (no MiniMessage tags are read from it); {@code yesLabel} may use them. */
-    ConfirmMenu(ArcEmployees plugin, String title, String yesLabel, Consumer<Player> onYes, Consumer<Player> onNo) {
+    public ConfirmMenu(ArcEmployees plugin, String title, String yesLabel, Consumer<Player> onYes, Consumer<Player> onNo) {
         this.plugin = plugin;
         this.title = title;
         this.yesLabel = yesLabel;
@@ -24,7 +24,7 @@ final class ConfirmMenu {
         this.onNo = onNo;
     }
 
-    void open(Player p) {
+    public void open(Player p) {
         Dialogs.show(plugin, p, Describe.esc(title), List.of(), List.of(Dialogs.button(yesLabel, null, onYes)), 1,
                 Dialogs.button("<gray>Cancel", null, onNo));
     }

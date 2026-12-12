@@ -25,7 +25,6 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import site.remotearc.employees.gui.Describe;
-import site.remotearc.employees.gui.HireMenu;
 import site.remotearc.employees.job.JobType;
 import site.remotearc.employees.job.Stalls;
 import site.remotearc.employees.util.Msg;
@@ -120,29 +119,6 @@ public final class VillagerHiring implements Listener {
     }
 
     // ── the hire button ───────────────────────────────────────────────────
-
-    /** Shift-right-clicking a villager opens the hire menu (instead of its trades). */
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
-    public void onInteract(PlayerInteractEntityEvent ev) {
-        if (!(ev.getRightClicked() instanceof Villager v)) return;
-        Player p = ev.getPlayer();
-        if (!p.isSneaking() || !p.hasPermission("employees.use")) return;
-        // A name tag or a lead in hand does its vanilla thing.
-        Material inHand = p.getInventory().getItem(ev.getHand()).getType();
-        if (inHand == Material.NAME_TAG || inHand == Material.LEAD) return;
-        ev.setCancelled(true);
-        if (ev.getHand() != EquipmentSlot.HAND) return;
-        // Marked reserved but no longer on the books (ran out while unloaded, or the file was lost): let it go.
-        if (v.getPersistentDataContainer().has(reservedKey, PersistentDataType.STRING) && reservation(v) == null) release(v);
-        String why = whyNot(p, v);
-        if (why != null) {
-            Msg.error(p, why);
-            return;
-        }
-        Reservation r = reservation(v);
-        if (r != null && r.owner().equals(p.getUniqueId())) site.remotearc.employees.gui.HireDialog.show(plugin, p, v, r.job());
-        else HireMenu.forVillager(plugin, v).open(p);
-    }
 
     /** Why this player can't hire this villager, or null if they can. */
     public String whyNot(Player p, Villager v) {
@@ -352,49 +328,24 @@ public final class VillagerHiring implements Listener {
     /**
      * A player founded their first kingdom (told by Kingdoms &amp; Claims): its
      * settlers ({@code villager-hiring.kingdom-settlers}, 2) arrive at the Core.
-     * They're ordinary grown-up villagers that only the founder can hire, for
-     * free, picking each one's job; they can't be hurt until then, and hiring
-     * them doesn't bring babies (they aren't from a village). A player gets
-     * settlers with their first kingdom only. Returns how many arrived.
+     * They move in straight away as the kingdom's first citizens (with no bed
+     * yet). A player gets settlers with their first kingdom only. Returns how
+     * many arrived.
      */
     public int settle(java.util.UUID founder, Location core, String kingdom) {
         int count = plugin.settings().kingdomSettlers;
-        if (count <= 0 || core == null || core.getWorld() == null || settled.contains(founder)) return 0;
-        List<String> names = new ArrayList<>();
-        int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {2, 2}, {-2, -2}};
-        for (int i = 0; i < count; i++) {
-            int[] off = offsets[i % offsets.length];
-            Location at = standable(core.clone().add(off[0], 0, off[1]));
-            String name = plugin.manager().randomName(founder);
-            for (int tries = 0; names.contains(name) && tries < 10; tries++) name = plugin.manager().randomName(founder);
-            if (names.contains(name)) name = name + (i + 1);
-            String given = name;
-            names.add(given);
-            Villager spawned = at.getWorld().spawn(at, Villager.class, v -> {
-                v.setAdult();
-                v.customName(net.kyori.adventure.text.Component.text(given));
-                v.setCustomNameVisible(true);
-                v.setInvulnerable(true);           // until hired: no mob kills or zombie-converts them first
-                v.setRemoveWhenFarAway(false);
-                PersistentDataContainer pdc = v.getPersistentDataContainer();
-                pdc.set(naturalKey, PersistentDataType.BYTE, (byte) 1);   // hireable though the plugin made it
-                pdc.set(formerKey, PersistentDataType.BYTE, (byte) 1);    // no baby replaces it when hired
-                pdc.set(settlerKey, PersistentDataType.STRING, founder.toString());
-                pdc.set(coreKey, PersistentDataType.STRING, coreTag(core));
-                pdc.set(settledAtKey, PersistentDataType.LONG, System.currentTimeMillis());
-            });
-            settlerIds.add(spawned.getUniqueId());
-            at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4);
-        }
+        if (count <= 0 || core == null || core.getWorld() == null || settled.contains(founder) || plugin.citizens() == null) return 0;
+        List<String> names = plugin.citizens().settle(founder, core, count);
         core.getWorld().playSound(core, Sound.ENTITY_VILLAGER_CELEBRATE, 1f, 1f);
         settled.add(founder);
         save();
         Player p = Bukkit.getPlayer(founder);
         if (p != null) {
-            Msg.send(p, "<green>" + names.size() + " settlers have come to " + site.remotearc.employees.gui.Describe.esc(kingdom) + ": <gold>" + String.join("</gold> and <gold>", names)
-                    + "</gold>.</green> <gray>Shift-right-click each one and pick a job: hiring them is free, and only you can.");
+            Msg.send(p, "<green>" + names.size() + " settlers have come to " + site.remotearc.employees.gui.Describe.esc(kingdom) + ": <gold>"
+                    + String.join("</gold> and <gold>", names) + "</gold>, its first citizens.</green> <gray>Right-click one to chat;"
+                    + " give each a bed with Manage, Move to another bed.");
         }
-        plugin.getLogger().info(names.size() + " settlers came to " + (p != null ? p.getName() : founder) + "'s new kingdom " + kingdom + ".");
+        plugin.getLogger().info(names.size() + " settlers came to " + (p != null ? p.getName() : founder) + "'s new kingdom " + kingdom + " as citizens.");
         return names.size();
     }
 
@@ -488,87 +439,41 @@ public final class VillagerHiring implements Listener {
 
     // ── hiring ────────────────────────────────────────────────────────────
 
-    /**
-     * Turns the villager into an employee with this job, for this player: the
-     * villager goes and a skinned NPC takes its place, once the player hands over what it asks for (HireCost).
-     * {@code wanted} is a name to give it, or null for its own (or a random one).
-     * Returns the new employee, or null (the player has been told why).
-     */
-    public Employee hire(Player p, Villager v, JobType job, String wanted) {
-        String why = whyNot(p, v);
-        if (why != null) {
-            Msg.error(p, why);
-            return null;
-        }
-        EmployeeManager mgr = plugin.manager();
-        int limit = plugin.settings().maxPerPlayer;
-        if (!p.hasPermission("employees.admin") && mgr.ownedBy(p.getUniqueId()).size() >= limit) {
-            Msg.error(p, "You can employ at most " + limit + " people.");
-            return null;
-        }
-        String kingdom = plugin.kingdomBridge().kingdomOf(p.getUniqueId());
-        int kingdomLimit = plugin.settings().maxPerKingdom;
-        if (kingdom != null && !p.hasPermission("employees.admin") && mgr.countInKingdom(kingdom) >= kingdomLimit) {
-            Msg.error(p, "<white>" + Describe.esc(kingdom) + "</white> already has " + kingdomLimit + " NPCs; that's the most for now.");
-            return null;
-        }
-        String name = wanted != null ? wanted : nameFor(p, v);
-        if (!EmployeeManager.NAME.matcher(name).matches()) {
-            Msg.error(p, "Names are 1-16 letters, digits or underscores.");
-            return null;
-        }
-        if (mgr.nameTaken(p.getUniqueId(), name)) {
-            Msg.error(p, "You already employ someone called <white><name></white>.", Msg.p("name", name));
-            return null;
-        }
-
-        boolean settler = settlerOf(v) != null;
-        java.util.Map<Material, Integer> cost = settler ? java.util.Map.of() : site.remotearc.employees.HireCost.of(plugin, p.getUniqueId(), job);
-        if (!site.remotearc.employees.HireCost.take(p, cost)) {
-            Msg.error(p, Describe.esc(label(v)) + " still needs " + site.remotearc.employees.HireCost.describe(site.remotearc.employees.HireCost.missing(p, cost)) + " from you.");
-            return null;
-        }
-
-        Location at = v.getLocation();
-        World world = v.getWorld();
-        String type = v.getVillagerType().getKey().toString();
-        Personality former = Personality.parse(v.getPersistentDataContainer().get(personalityKey, PersistentDataType.STRING));
-        boolean refill = plugin.settings().replenishEnabled && !v.getPersistentDataContainer().has(formerKey, PersistentDataType.BYTE);
-        int population = refill ? villagersNear(at) : 0;   // counts this one: the village gets back to this many
-
-        world.spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4);
-        world.playSound(at, Sound.ENTITY_VILLAGER_YES, 1f, 1f);
-        if (reserved.remove(v.getUniqueId()) != null) save();
-        walking.remove(v.getUniqueId());
-        settlerIds.remove(v.getUniqueId());
-        v.remove();
-
-        Employee e = mgr.hire(p.getUniqueId(), job, name, at);
-        Material food = plugin.settings().hireFood;
-        if (cost.containsKey(food)) site.remotearc.employees.Food.store(plugin, e, food, cost.get(food));
-        e.villagerType = type;
-        if (former != null) e.personality = former;
-        mgr.save();
-        if (refill) schedule(at, type, population);
-        plugin.getLogger().info(p.getName() + " hired a villager at " + world.getName() + " " + at.getBlockX() + " " + at.getBlockY() + " "
-                + at.getBlockZ() + " as " + e.name + " the " + job.display().toLowerCase() + (refill ? "; its village gets a baby villager later." : "."));
-        EmployeesCommand.welcome(plugin, p, e, "<green>" + (settler ? "Your settler" : "The villager") + " agreed to work for you: meet <gold>"
-                + e.name + "</gold> the " + job.display().toLowerCase() + ". <gray>(" + (settler ? "Settlers are free to hire."
-                : "You gave them " + site.remotearc.employees.HireCost.describe(cost) + ".") + ")");
-        return e;
+    /** For citizens: came into the world the normal way (see natural). */
+    public boolean naturalVillager(Villager v) {
+        return !plugin.settings().villagerNaturalOnly || natural(v);
     }
 
-    /** Its old employee name if it had one, its name tag if that makes a valid name, otherwise a random one. */
-    private String nameFor(Player p, Villager v) {
-        EmployeeManager mgr = plugin.manager();
-        List<String> tries = new ArrayList<>();
-        String old = v.getPersistentDataContainer().get(nameKey, PersistentDataType.STRING);
-        if (old != null) tries.add(old);
-        if (v.customName() != null) tries.add(PlainTextComponentSerializer.plainText().serialize(v.customName()).trim().replace(' ', '_'));
-        for (String n : tries) {
-            if (EmployeeManager.NAME.matcher(n).matches() && !mgr.nameTaken(p.getUniqueId(), n)) return n;
-        }
-        return mgr.randomName(p.getUniqueId());
+    /** The trader whose stall the villager stands in, or null. */
+    public String stallOfVillager(Villager v) {
+        return stallOf(v);
+    }
+
+    /** The personality it had as an employee or citizen, if it was one. */
+    public Personality formerPersonality(Villager v) {
+        return Personality.parse(v.getPersistentDataContainer().get(personalityKey, PersistentDataType.STRING));
+    }
+
+    /** The name it had as an employee or citizen, if it was one. */
+    public String formerName(Villager v) {
+        return v.getPersistentDataContainer().get(nameKey, PersistentDataType.STRING);
+    }
+
+    /** A citizen asked to leave: a grown-up villager again where it stood. */
+    public void becomeVillager(Employee e) {
+        if (e.location == null || !e.location.isWorldLoaded()) return;
+        Location at = e.location.clone();
+        Villager.Type type = villagerType(e.villagerType);
+        at.getWorld().spawn(at, Villager.class, v -> {
+            v.setAdult();
+            if (type != null) v.setVillagerType(type);
+            PersistentDataContainer pdc = v.getPersistentDataContainer();
+            pdc.set(naturalKey, PersistentDataType.BYTE, (byte) 1);
+            pdc.set(formerKey, PersistentDataType.BYTE, (byte) 1);
+            pdc.set(nameKey, PersistentDataType.STRING, e.name);
+            if (e.personality != null) pdc.set(personalityKey, PersistentDataType.STRING, e.personality.name());
+        });
+        at.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4);
     }
 
     // ── firing: back to being a villager ──────────────────────────────────
@@ -602,6 +507,20 @@ public final class VillagerHiring implements Listener {
     private int villagersNear(Location at) {
         int r = plugin.settings().replenishRadius;
         return at.getWorld().getNearbyEntitiesByType(Villager.class, at, r, r, r).size();
+    }
+
+    /**
+     * A villager is about to leave its village to become a citizen (call before
+     * removing it): its village gets a baby in its place later, as with hiring
+     * used to. Not for villagers that were employees or citizens before.
+     */
+    public void villagerLeaving(Villager v) {
+        reserved.remove(v.getUniqueId());
+        walking.remove(v.getUniqueId());
+        settlerIds.remove(v.getUniqueId());
+        if (!plugin.settings().replenishEnabled || v.getPersistentDataContainer().has(formerKey, PersistentDataType.BYTE)) return;
+        Location at = v.getLocation();
+        schedule(at, v.getVillagerType().getKey().toString(), villagersNear(at));
     }
 
     private void schedule(Location at, String type, int population) {

@@ -31,14 +31,14 @@ public final class KingdomMenu {
         int npcs = employeeCount(k.name);
         if (npcs >= 0) {
             int cap = maxPerKingdom();
-            lines.add("<gray>NPCs: <white>" + npcs + (cap > 0 ? " / " + cap : ""));
+            lines.add("<gray>Citizens: <white>" + npcs + (cap > 0 ? "/" + cap : ""));
         }
         lines.add(k.flagBase == null ? "<gray>Flag: <white>none yet" : "<gray>Flag: <white>set");
 
         List<Dialogs.Button> b = new ArrayList<>();
         if (owner) {
-            b.add(Dialogs.button("<aqua>Add a co-ruler", "<gray>Puts someone else in charge too: they can hire NPCs for it and give"
-                    + " orders to all of its NPCs (and you to theirs). They have to accept.",
+            b.add(Dialogs.button("<aqua>Add a co-ruler", "<gray>Puts someone else in charge too: they can invite and manage"
+                    + " its citizens. They have to accept.",
                     pl -> Prompt.ask(pl, "Which player should help rule " + k.name + "?", name -> {
                 pl.performCommand("kingdom addruler " + name);
                 show(plugin, pl);
@@ -46,7 +46,7 @@ public final class KingdomMenu {
             for (UUID id : new ArrayList<>(k.rulers)) {
                 String n = Bukkit.getOfflinePlayer(id).getName();
                 if (n == null) continue;
-                b.add(Dialogs.button("<red>Remove " + n, "<gray>They keep their own NPCs, but can't rule it or give orders to its other NPCs any more.", pl -> {
+                b.add(Dialogs.button("<red>Remove " + n, "<gray>They can't rule it or manage its citizens any more.", pl -> {
                     pl.performCommand("kingdom removeruler " + n);
                     show(plugin, pl);
                 }));
@@ -58,7 +58,7 @@ public final class KingdomMenu {
             }));
         }
         if (owner || admin) {
-            b.add(Dialogs.button("<aqua>Rename " + k.name, "<gray>A new name for your kingdom. Its NPCs, rulers and flag all stay;"
+            b.add(Dialogs.button("<aqua>Rename " + k.name, "<gray>A new name for your kingdom. Its citizens, rulers and flag all stay;"
                     + " everyone sees the new name right away.", pl -> Prompt.ask(pl, "What should " + k.name + " be called now?", name -> {
                 if (!Kingdom.validName(name)) {
                     Msg.error(pl, "Pick another name (1-24 letters, numbers, - or _, no spaces).");
@@ -68,7 +68,7 @@ public final class KingdomMenu {
                 show(plugin, pl);
             })));
             b.add(Dialogs.button("<aqua>Move the Core", "<gray>Gives you a Core Mover: place it where you want the Core now,"
-                    + " and the old one crumbles away. Your NPCs stay where they are.", pl -> pl.performCommand("kingdom movecore")));
+                    + " and the old one crumbles away. Your citizens stay where they are.", pl -> pl.performCommand("kingdom movecore")));
             b.add(Dialogs.button("<aqua>Set flag from banner in hand", "<gray>Hold the banner you want as " + k.name
                     + "'s flag design (made on a loom); anyone can then buy a copy.", pl -> {
                 pl.performCommand("kingdom flag set");
@@ -79,34 +79,28 @@ public final class KingdomMenu {
                 k.flagBase == null ? "<gray>" + k.name + " has no flag design yet." : "<gray>A copy of " + k.name + "'s flag.",
                 pl -> pl.performCommand("kingdom flag buy")));
         if (hasEmployees()) {
-            b.add(Dialogs.button("<aqua>NPC hangout spots", "<gray>Name areas where your off-duty NPCs gather instead of"
-                    + " loitering at their own post. See, add or remove them.", pl -> pl.performCommand("employees hangouts")));
+            b.add(Dialogs.button("<yellow>NPCBA", "<gray>The NPC Banking Association: trade diamonds for coins and hire"
+                    + " workers with them.", pl -> pl.performCommand("npcba")));
+            b.add(Dialogs.button("<aqua>Hangout spots", "<gray>Name areas where citizens and off-duty workers gather in the"
+                    + " evening. See, add or remove them.", pl -> pl.performCommand("employees hangouts")));
         }
         b.add(Dialogs.button("<white>All kingdoms", "<gray>Every kingdom on the server, nearest first, with directions.",
                 pl -> KingdomListMenu.show(plugin, pl, 0)));
         if (owner || admin) {
             String rulerNote = k.rulers.isEmpty() ? "" : ", and " + k.rulers.size() + " ruler(s) lose their place in it";
             b.add(Dialogs.button("<red>Disband " + k.name, "<gray>Its Core stops being claimed (anyone can claim that spot, or"
-                    + " another, afterward)" + rulerNote + ". Employees already tagged with it keep showing the old name."
+                    + " another, afterward)" + rulerNote + ". Its citizens stay where they are."
                     + " <red>This can't be undone.", pl -> new ConfirmMenu(plugin, "Disband " + k.name + "?", "<red>Yes, disband it", x -> {
                 x.performCommand("kingdom delete " + k.name + " confirm");
             }, x -> show(plugin, x)).open(pl)));
         }
-        if (admin && plugin.hasEconomy()) {   // the /kingdom money stub does nothing without an economy plugin
-            b.add(Dialogs.button("<gold>Give yourself money", "<gray>Economy stub, until merchants exist.", pl ->
-                    Prompt.ask(pl, "How much?", text -> {
-                pl.performCommand("kingdom money " + text);
-                show(plugin, pl);
-            })));
-        }
-
         Dialogs.show(plugin, p, "<gold>" + Msg.esc(k.name), lines, b, 2, Dialogs.close("Done"));
     }
 
     private static void noKingdom(PosterityKingdoms plugin, Player p) {
         List<String> lines = List.of("<gray>You're not in a kingdom yet. Get a Kingdom Core (a piece of bedrock) and place it"
                 + " wherever you want your kingdom centered; that spot becomes its Core, and (with Posterity NPCs installed)"
-                + " its first two NPCs arrive free to hire.");
+                + " its first two citizens move in.");
         List<Dialogs.Button> b = new ArrayList<>();
         b.add(Dialogs.button("<green>Get a Kingdom Core", "<gray>Place it wherever you want; that spot becomes its Core.", pl ->
                 Prompt.ask(pl, "Name your kingdom?", name -> {
@@ -122,7 +116,7 @@ public final class KingdomMenu {
         Dialogs.show(plugin, p, "<gold>No kingdom yet", lines, b, 1, Dialogs.close("Done"));
     }
 
-    /** How many NPCs (ArcEmployees) are tagged with this kingdom, or -1 if that plugin isn't installed. Reached by reflection. */
+    /** How many citizens (ArcEmployees) live in this kingdom, or -1 if that plugin isn't installed. Reached by reflection. */
     private static int employeeCount(String kingdom) {
         return (int) site.remotearc.kingdom.EmployeesBridge.call("employeesInKingdom", -1,
                 java.lang.invoke.MethodType.methodType(int.class, String.class), kingdom);

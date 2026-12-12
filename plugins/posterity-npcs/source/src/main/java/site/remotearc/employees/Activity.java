@@ -60,6 +60,7 @@ public final class Activity {
     /** Its status without the "Distracted: " or "Relaxing: " prefix, capitalised: "Following a sheep". */
     public static String text(Employee e) {
         String s = e.status == null || e.status.isEmpty() ? "Starting work" : e.status;
+        if (e.job == site.remotearc.employees.job.JobType.CITIZEN && s.equals("Starting work")) s = "At home";
         int colon = s.indexOf(": ");
         if ((s.startsWith("Distracted: ") || s.startsWith("Relaxing: ")) && colon + 2 < s.length()) {
             s = Character.toUpperCase(s.charAt(colon + 2)) + s.substring(colon + 3);
@@ -72,7 +73,7 @@ public final class Activity {
         Kind k = kind(e);
         Component c = Component.text(k.symbol + " " + cut(text(e), 44), k.color);
         if (plugin.manager().homeless(e) && k != Kind.PROBLEM) {
-            c = c.append(Component.text(" · unhappy: no home", NamedTextColor.GOLD));
+            c = c.append(Component.text(" · no bed", NamedTextColor.GOLD));
         }
         return c;
     }
@@ -81,7 +82,7 @@ public final class Activity {
     public static String mini(ArcEmployees plugin, Employee e) {
         Kind k = kind(e);
         String out = "<" + k.mini + ">" + k.symbol + " " + site.remotearc.employees.gui.Describe.esc(text(e)) + "</" + k.mini + ">";
-        if (plugin.manager().homeless(e) && k != Kind.PROBLEM) out += " <gold>· unhappy: no home</gold>";
+        if (plugin.manager().homeless(e) && k != Kind.PROBLEM) out += " <gold>· no bed</gold>";
         return out;
     }
 

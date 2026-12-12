@@ -17,7 +17,20 @@ public final class KingdomBridge {
 
     private MethodHandle kingdomOf;
     private MethodHandle kingdomOwnerOf;
+    private MethodHandle kingdomCores;
     private boolean looked;
+    /** Every kingdom's Core, cached for a minute: looked up on every block a worker touches (see the 150-block rule). */
+    private java.util.List<Core> cores = java.util.List.of();
+    private long coresAt;
+
+    /** A kingdom's name, its owner and where its Core is. */
+    public record Core(String kingdom, UUID owner, String world, int x, int y, int z) {
+        public double distanceSquared(String w, double px, double pz) {
+            if (!world.equals(w)) return Double.MAX_VALUE;
+            double dx = px - x, dz = pz - z;
+            return dx * dx + dz * dz;
+        }
+    }
 
     private void look() {
         if (looked) return;
@@ -36,6 +49,55 @@ public final class KingdomBridge {
         } catch (ReflectiveOperationException | LinkageError ignored) {
             kingdomOwnerOf = null;
         }
+        try {
+            kingdomCores = MethodHandles.publicLookup().findStatic(p.getClass(), "kingdomCores",
+                    MethodType.methodType(java.util.List.class));
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            kingdomCores = null;
+        }
+    }
+
+    /** Every kingdom's Core (empty without PosterityKingdoms), refreshed at most once a minute. */
+    @SuppressWarnings("unchecked")
+    public java.util.List<Core> cores() {
+        long now = System.currentTimeMillis();
+        if (now - coresAt < 60_000) return cores;
+        coresAt = now;
+        look();
+        if (kingdomCores == null) return cores = java.util.List.of();
+        java.util.List<Core> out = new java.util.ArrayList<>();
+        try {
+            // "name;ownerUuid;world;x;y;z" each: plain strings, so no class is shared between the plugins.
+            for (Object o : (java.util.List<Object>) kingdomCores.invoke()) {
+                String[] a = String.valueOf(o).split(";");
+                if (a.length < 6) continue;
+                out.add(new Core(a[0], UUID.fromString(a[1]), a[2], Integer.parseInt(a[3]), Integer.parseInt(a[4]), Integer.parseInt(a[5])));
+            }
+        } catch (Throwable t) {
+            return cores = java.util.List.of();
+        }
+        return cores = java.util.List.copyOf(out);
+    }
+
+    /** The Core of the kingdom with this name, or null. */
+    public Core core(String kingdom) {
+        if (kingdom == null) return null;
+        for (Core c : cores()) if (c.kingdom().equalsIgnoreCase(kingdom)) return c;
+        return null;
+    }
+
+    /**
+     * The name of a kingdom other than {@code own} whose Core is within
+     * {@code radius} blocks (sideways) of this spot, or null: NPCBA workers
+     * never work near someone else's Core.
+     */
+    public String foreignCoreNear(String own, String world, double x, double z, int radius) {
+        double r2 = (double) radius * radius;
+        for (Core c : cores()) {
+            if (own != null && c.kingdom().equalsIgnoreCase(own)) continue;
+            if (c.distanceSquared(world, x, z) <= r2) return c.kingdom();
+        }
+        return null;
     }
 
     /** The kingdom this player owns or rules, or null (not in one, or the plugin isn't installed). */
@@ -70,5 +132,7 @@ public final class KingdomBridge {
         looked = false;
         kingdomOf = null;
         kingdomOwnerOf = null;
+        kingdomCores = null;
+        coresAt = 0;
     }
 }

@@ -40,8 +40,8 @@ final class EmployeesCommand implements TabExecutor {
 
     private static final Pattern MC_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private static final List<String> SUBS = List.of("plan", "help", "hire", "list", "info", "fire", "rename", "skin", "area",
-            "storage", "pantry", "pause", "resume", "move", "jobs", "filter", "supply", "herd", "build", "blueprints", "board", "chests",
-"sell", "market", "hangouts", "zone", "toggle", "follow", "stay", "roam", "avatar", "avatars", "trades", "craft", "presets", "away", "report", "profit", "route", "repair", "trust", "untrust", "manage", "pauseall", "resumeall", "toggleall", "link", "unlink", "debug", "stalls", "house", "home", "homes");
+            "storage", "pause", "resume", "move", "jobs", "filter", "supply", "herd", "build", "blueprints", "board", "chests",
+"sell", "market", "hangouts", "zone", "toggle", "follow", "stay", "roam", "avatar", "avatars", "trades", "craft", "presets", "report", "profit", "route", "repair", "trust", "untrust", "manage", "pauseall", "resumeall", "toggleall", "link", "unlink", "debug", "stalls", "house", "home", "homes");
     /** Subcommands that don't name an employee. */
     private static final List<String> GLOBAL = List.of("plan", "help", "hire", "list", "jobs", "blueprints", "board", "chests", "market",
             "hangouts", "pauseall", "resumeall", "toggleall", "link", "unlink", "menu", "avatars", "presets", "report", "profit", "trust",
@@ -278,7 +278,6 @@ final class EmployeesCommand implements TabExecutor {
                         Msg.send(s, "<green>" + e.name + " is back at work.");
                     }
                     case "move" -> move(s, e);
-                    case "pantry" -> pantry(s, e, label, args);
                     case "stalls", "stall" -> jobs.stalls(s, e, label, args);
                     case "debug" -> {
                         e.debug = args.length > 2 ? args[2].equalsIgnoreCase("on") : !e.debug;
@@ -294,18 +293,6 @@ final class EmployeesCommand implements TabExecutor {
                     case "route", "routes" -> jobs.route(s, e, label, args);
                     case "repair" -> jobs.repair(s, e, label, args);
                     case "craft", "crafting" -> jobs.craft(s, e, label, args);
-                    case "away" -> {
-                        String m = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : (e.worksAway ? "rest" : "work");
-                        if (!m.equals("work") && !m.equals("rest")) {
-                            Msg.error(s, "Usage: /" + label + " away " + e.name + " work | rest");
-                            return true;
-                        }
-                        e.worksAway = m.equals("work");
-                        mgr().markDirty();
-                        Msg.send(s, e.worksAway
-                                ? "<yellow>" + e.name + " keeps working while nobody's on the server, and keeps eating while it does."
-                                : "<green>" + e.name + " rests while nobody's on the server, and doesn't eat while it rests.");
-                    }
                     case "trades" -> {
                         if (e.job != JobType.TRADER) {
                             Msg.error(s, "Only villager traders make trades.");
@@ -556,11 +543,10 @@ final class EmployeesCommand implements TabExecutor {
 
     private void help(CommandSender s, String label) {
         String c = "<white>/" + label;
-        Msg.send(s, "<gold>Employees</gold> <gray>work for you in return for food from their pantry and a home.");
+        Msg.send(s, "<gold>Employees</gold> <gray>are NPCBA workers you hire with coins (<white>/npcba</white>), and your kingdom's citizens.");
         s.sendMessage(Msg.parse(c + " help \\<job></white> <gray>- just the commands for one job (" + EmployeeManager.jobKeyList() + ")"));
         s.sendMessage(Msg.parse(c + "</white> <gray>- open your employees menu"));
-        s.sendMessage(Msg.parse(c + " hire \\<job> [name]</white> <gray>- hire the villager you're looking at (or shift-right-click one)"
-                + (plugin.settings().villagersOnly ? "" : "; with no villager, someone where you stand") + " (" + EmployeeManager.jobKeyList() + ")"));
+        s.sendMessage(Msg.parse("<white>/npcba</white> <gray>- hire a worker (coins, contracts, the website) · sneak + right-click a villager: invite a citizen"));
         s.sendMessage(Msg.parse(c + " list | jobs | info \\<name></white> <gray>- see who works for you"));
         s.sendMessage(Msg.parse(c + " area \\<name> worldedit | radius \\<r> | pos1 | pos2 | show</white> <gray>- set or see their work area"));
         s.sendMessage(Msg.parse(c + " zone \\<name> add [preset] | remove | show | clear</white> <gray>- places they leave alone (WorldEdit selection)"));
@@ -589,7 +575,6 @@ final class EmployeesCommand implements TabExecutor {
         s.sendMessage(Msg.parse(c + " homes list | upload | mine | forget \\<name></white> <gray>- the NPC Homes catalog, and houses of your own (upload from your computer)"));
         s.sendMessage(Msg.parse(c + " rename | pause | resume | toggle | move | fire \\<name></white>"));
         s.sendMessage(Msg.parse(c + " pauseall | resumeall | toggleall</white> <gray>- everyone at once"));
-        s.sendMessage(Msg.parse(c + " away \\<name> work | rest</white> <gray>- keep working while nobody's online (they rest by default)"));
         s.sendMessage(Msg.parse(c + " avatar \\<name> [remove] | avatars [remove]</white> <gray>- stand-ins for your control room"));
         s.sendMessage(Msg.parse(c + " follow | stay \\<bodyguard></white> <gray>- · <white>" + "/" + label + " roam \\<miner> on | off | back</white>"));
         s.sendMessage(Msg.parse(c + " link \\<action> | unlink</white> <gray>- make a button or lever run an action (then right-click it)"));
@@ -603,9 +588,10 @@ final class EmployeesCommand implements TabExecutor {
     /** /employees help <job>: what one job does, what it needs, and the commands just for it. */
     private void jobHelp(CommandSender s, String label, JobType t) {
         String c = "<white>/" + label;
-        String asks = HireCost.describe(HireCost.of(plugin, s instanceof Player p ? p.getUniqueId() : new UUID(0, 0), t));
         Msg.send(s, "<gold>" + t.display() + "</gold> <gray>- " + t.description());
-        s.sendMessage(Msg.parse("<gray>Hire one: look at a villager and type " + c + " hire " + t.key() + " [name]</white> (asks for " + asks + ")."));
+        s.sendMessage(Msg.parse("<gray>Hire one from the NPCBA: <white>/npcba</white> (the website), or <white>/npcba hire " + t.key()
+                + " small</white>. One coin buys " + (plugin.npcba() == null ? "?" : site.remotearc.employees.npcba.Guild.fmt(plugin.npcba().guild().unitsPerCoin(t)))
+                + " " + site.remotearc.employees.npcba.Guild.unit(t) + "."));
         List<String> lines = new ArrayList<>();
         String area = c + " area \\<name> worldedit | radius \\<r> | pos1 | pos2 | show</white> <gray>- ";
         String storage = c + " storage \\<name> vc \\<n> | chest | backpack</white> <gray>- ";
@@ -673,44 +659,35 @@ final class EmployeesCommand implements TabExecutor {
             }
         }
         for (String l : lines) s.sendMessage(Msg.parse(l));
-        s.sendMessage(Msg.parse("<dark_gray>Every job: " + c + " help</white><dark_gray> for the commands they all share (pantry, zone, rename, pause, fire...),"
+        s.sendMessage(Msg.parse("<dark_gray>Every job: " + c + " help</white><dark_gray> for the commands they all share (zone, rename, pause...),"
                 + " or right-click the NPC for its menu."));
     }
 
     // ── hiring ────────────────────────────────────────────────────────────
 
     private void jobs(CommandSender s) {
-        for (JobType t : JobType.values()) {
-            String asks = s instanceof Player p ? HireCost.describe(HireCost.of(plugin, p.getUniqueId(), t))
-                    : HireCost.describe(HireCost.of(plugin, new UUID(0, 0), t));
-            s.sendMessage(Msg.parse("<gold>" + t.display() + "</gold> <gray>(" + t.key() + "): asks for " + asks
+        for (JobType t : JobType.WORK) {
+            String price = plugin.npcba() == null ? "" : " · 1 coin = " + site.remotearc.employees.npcba.Guild.fmt(plugin.npcba().guild().unitsPerCoin(t))
+                    + " " + site.remotearc.employees.npcba.Guild.unit(t);
+            s.sendMessage(Msg.parse("<gold>" + t.display() + "</gold> <gray>(" + t.key() + ")" + price
                     + "</gray>\n<dark_gray>  " + t.description()));
         }
+        Msg.send(s, "<gray>Hire them from the NPCBA: <white>/npcba");
     }
 
+    /** Workers come from the NPCBA now; admins can still conjure one up for free (testing). */
     private void hire(CommandSender s, String[] args) {
-        if (!(s instanceof Player p)) {
-            Msg.error(s, "Only players can hire.");
+        if (!(s instanceof Player p) || !p.hasPermission("employees.admin")) {
+            Msg.error(s, "Workers are hired from the NPCBA now: type <white>/npcba</white>. (Citizens: sneak and right-click a villager.)");
             return;
         }
         if (args.length < 2) {
-            Msg.error(p, "Hire who? <white>/employees hire \\<job> [name]</white>. Jobs: " + EmployeeManager.jobKeyList());
+            Msg.error(p, "Admins: <white>/employees hire \\<job> [name]</white> conjures a free worker for testing. Jobs: " + EmployeeManager.jobKeyList());
             return;
         }
         JobType job = JobType.parse(args[1]);
         if (job == null) {
             Msg.error(p, "There is no <white><job></white> job. Jobs: " + EmployeeManager.jobKeyList(), Msg.p("job", args[1]));
-            return;
-        }
-        // Looking at a villager: hear its offer for that job. Otherwise, with villagers-only, only admins hire out of nothing.
-        org.bukkit.entity.Villager villager = VillagerHiring.lookedAt(p);
-        if (villager != null) {
-            site.remotearc.employees.gui.HireDialog.show(plugin, p, villager, job);
-            return;
-        }
-        if (plugin.settings().villagersOnly && !p.hasPermission("employees.admin")) {
-            Msg.error(p, "Employees are hired from villagers: look at a grown-up villager and type <white>/employees hire "
-                    + job.key() + "</white>, or shift-right-click it.");
             return;
         }
         String name = args.length >= 3 ? args[2] : mgr().randomName(p.getUniqueId());
@@ -719,46 +696,21 @@ final class EmployeesCommand implements TabExecutor {
             return;
         }
         if (mgr().nameTaken(p.getUniqueId(), name)) {
-            Msg.error(p, "You already employ someone called <white><name></white>.", Msg.p("name", name));
+            Msg.error(p, "You already have someone called <white><name></white>.", Msg.p("name", name));
             return;
         }
-        int limit = plugin.settings().maxPerPlayer;
-        if (!p.hasPermission("employees.admin") && mgr().ownedBy(p.getUniqueId()).size() >= limit) {
-            Msg.error(p, "You can employ at most " + limit + " people.");
-            return;
-        }
-        String kingdom = plugin.kingdomBridge().kingdomOf(p.getUniqueId());
-        int kingdomLimit = plugin.settings().maxPerKingdom;
-        if (kingdom != null && !p.hasPermission("employees.admin") && mgr().countInKingdom(kingdom) >= kingdomLimit) {
-            Msg.error(p, "<white>" + Describe.esc(kingdom) + "</white> already has " + kingdomLimit + " NPCs; that's the most for now.");
-            return;
-        }
-
-        // Admins hire out of nothing for free; anyone else (villagers-only off) hands over the tools and food.
-        Map<Material, Integer> cost = p.hasPermission("employees.admin") ? Map.of() : HireCost.of(plugin, p.getUniqueId(), job);
-        if (!HireCost.take(p, cost)) {
-            Msg.error(p, "Hiring a " + job.display().toLowerCase() + " takes " + HireCost.describe(cost) + "; you're missing "
-                    + HireCost.describe(HireCost.missing(p, cost)) + ".");
-            return;
-        }
-        Employee e = mgr().hire(p.getUniqueId(), job, name, p.getLocation());
-        Material food = plugin.settings().hireFood;
-        if (cost.containsKey(food)) Food.store(plugin, e, food, cost.get(food));
+        Employee e = job == JobType.CITIZEN && plugin.citizens() != null
+                ? plugin.citizens().create(p.getUniqueId(), name, p.getLocation(), null, null)
+                : mgr().hire(p.getUniqueId(), job, name, p.getLocation());
         mgr().markDirty();
-        welcome(plugin, p, e, "<green>You hired <gold>" + e.name + "</gold> the " + job.display().toLowerCase()
-                + (cost.isEmpty() ? "." : " for " + HireCost.describe(cost) + "."));
+        welcome(plugin, p, e, "<green>Admin hire: <gold>" + e.name + "</gold> the " + job.display().toLowerCase() + " (no contract, free).");
     }
 
     /** Tells a player who just hired an employee what it does and where things go, and outlines its work area. */
     static void welcome(ArcEmployees plugin, Player p, Employee e, String hiredLine) {
         JobType job = e.job;
         Msg.send(p, hiredLine);
-        if (plugin.manager().homeless(e)) {
-            p.sendMessage(Msg.parse("<gold>" + e.name + " has no home yet</gold><gray>, so they're unhappy and work at "
-                    + percent(plugin.settings().homelessWorkSpeed) + " speed. Any bed with a roof over it will do: "
-                    + "<click:run_command:'/employees house " + e.name + " style'><gold><u>[Give them a home]</u></gold></click>"
-                    + " <gray>then <white>Use a bed I built</white> and click the bed."));
-        }
+        if (job == JobType.CITIZEN) return;
         if (e.personality != null && plugin.settings().personalitiesEnabled) {
             p.sendMessage(Msg.parse("<gray>Personality: <light_purple>" + e.personality.display + "</light_purple> <dark_gray>("
                     + e.personality.does + ")"));
@@ -768,8 +720,7 @@ final class EmployeesCommand implements TabExecutor {
                     + "</white> (outlined now). Change it with <white>/employees area " + e.name + " worldedit</white> (your wand selection)."));
         }
         p.sendMessage(Msg.parse("<gray>" + (job.usesSupply() && job != JobType.SMELTER ? "Leftovers go" : "Harvests go") + " to <white>"
-                + e.storage.describe() + "</white>. They have <white>" + Food.daysText(Food.days(plugin, e.food)) + "</white> of food; after that they"
-                + " eat from <white>" + Describe.esc(Food.pantryName(plugin, e)) + "</white>, so keep food there (or set a pantry chest in their menu)."));
+                + e.storage.describe() + "</white>."));
         String n = e.name;
         p.sendMessage(Msg.parse(switch (job) {
             case LUMBERJACK -> "<gray>Plant saplings in the area: " + n + " fells every grown tree there, clears its leaves and replants it.";
@@ -793,6 +744,7 @@ final class EmployeesCommand implements TabExecutor {
                         + " a post instead (their area, " + e.area.describe() + "); <white>/employees follow " + n + "</white> brings them along again."
                     : "<gray>" + n + " patrols the area (" + e.area.describe() + ") and fights hostile mobs that come near. Put torches in their"
                         + " backpack and they'll light up dark spots too. <white>/employees follow " + n + "</white> has them follow you instead.";
+            case CITIZEN -> "<gray>" + n + " lives here: right-click them for a chat.";
         }));
         if (job != JobType.BUILDER) AreaPreview.show(plugin, p, e.area, 200);
     }
@@ -805,7 +757,7 @@ final class EmployeesCommand implements TabExecutor {
             Msg.send(s, "<gray>Away while their world isn't loaded (they come back when it is): <white>" + Describe.esc(String.join(", ", waiting)));
         }
         if (list.isEmpty()) {
-            Msg.send(s, "<gray>Nobody works here yet. Shift-right-click a grown-up villager to hire it.");
+            Msg.send(s, "<gray>Nobody works here yet. Hire a worker from the NPCBA: /npcba");
             return;
         }
         Msg.send(s, "<gray>" + list.size() + " employee(s):");
@@ -823,8 +775,18 @@ final class EmployeesCommand implements TabExecutor {
     }
 
     private void fire(CommandSender s, Employee e, String label, String[] args) {
+        var contract = plugin.npcba() == null ? null : plugin.npcba().guild().contractOf(e);
+        if (contract != null) {
+            if (args.length < 3 || !args[2].equalsIgnoreCase("confirm")) {
+                Msg.send(s, "<yellow>End " + e.name + "'s NPCBA contract? The work so far is paid for; unused coins come back. "
+                        + "<click:run_command:'/" + label + " fire " + ref(s, e) + " confirm'><red><u>[End the contract]</u></red></click>");
+                return;
+            }
+            plugin.npcba().guild().cancel(contract, null);
+            return;
+        }
         if (args.length < 3 || !args[2].equalsIgnoreCase("confirm")) {
-            Msg.send(s, "<yellow>Really fire " + e.name + "? Their backpack goes to you; the tools and food you hired them with aren't given back. "
+            Msg.send(s, "<yellow>Really fire " + e.name + "? Their backpack goes to you. "
                     + "<click:run_command:'/" + label + " fire " + ref(s, e) + " confirm'><red><u>[Fire " + e.name + "]</u></red></click>");
             return;
         }
@@ -944,8 +906,7 @@ final class EmployeesCommand implements TabExecutor {
                 return;
             }
             mgr().loseHouse(e, "moved out on " + s.getName() + "'s orders");
-            Msg.send(s, "<yellow>" + e.name + " has moved out and is homeless again: they work at "
-                    + percent(plugin.settings().homelessWorkSpeed) + " speed until they get a new home.");
+            Msg.send(s, "<yellow>" + e.name + " has moved out and has no bed until they get a new home.");
             return;
         }
         if (!(s instanceof Player p)) {
@@ -1554,75 +1515,6 @@ final class EmployeesCommand implements TabExecutor {
         }
     }
 
-    /** /employees pantry <name> [chest | vc <n> | storage]: where it gets its food. */
-    private void pantry(CommandSender s, Employee e, String label, String[] args) {
-        String mode = args.length > 2 ? args[2].toLowerCase(Locale.ROOT) : "";
-        switch (mode) {
-            case "vc", "virtual", "virtualchest" -> {
-                if (!plugin.settings().vcEnabled || !plugin.vchests().available()) {
-                    Msg.error(s, "VirtualChests isn't available, so a /chest can't be a pantry.");
-                    return;
-                }
-                int n;
-                try {
-                    n = Integer.parseInt(args.length > 3 ? args[3] : "");
-                } catch (NumberFormatException ex) {
-                    Msg.error(s, "Usage: /" + label + " pantry " + e.name + " vc \\<chest number>");
-                    return;
-                }
-                if (n < 1 || n > 1000) {
-                    Msg.error(s, "Chest numbers start at 1.");
-                    return;
-                }
-                if (!s.hasPermission("employees.admin") && !s.hasPermission("virtualchests.open." + n)) {
-                    Msg.error(s, "You don't have access to /chest " + n + ".");
-                    return;
-                }
-                mgr().setPantry(e, StorageTarget.virtual(n));
-                Msg.send(s, "<green>" + e.name + " now takes their food from <white>/chest " + n + "</white>.");
-            }
-            case "chest" -> {
-                if (!(s instanceof Player p)) return;
-                Block b = p.getTargetBlockExact(6);
-                if (b == null || !(b.getState(false) instanceof Container)) {
-                    Msg.error(p, "Look at a chest, barrel or other container within 6 blocks.");
-                    return;
-                }
-                setPantryChest(plugin, p, e, b);
-            }
-            case "storage", "reset", "none" -> {
-                mgr().setPantry(e, StorageTarget.NONE);
-                Msg.send(s, "<gray>" + e.name + " takes their food from where they deliver (<white>"
-                        + Describe.esc(site.remotearc.employees.Food.pantryName(plugin, e)) + "</white>).");
-            }
-            case "" -> {
-                double days = site.remotearc.employees.Food.days(plugin, e.food);
-                double stocked = site.remotearc.employees.Food.days(plugin, site.remotearc.employees.Food.inPantry(plugin, e));
-                Msg.send(s, "<gray>" + e.name + "'s food: <white>" + site.remotearc.employees.Food.daysText(days) + "</white> eaten-in, plus <white>"
-                        + site.remotearc.employees.Food.daysText(stocked) + "</white> in their pantry (<white>"
-                        + Describe.esc(site.remotearc.employees.Food.pantryName(plugin, e)) + "</white>).\n<dark_gray>Change it: /" + label
-                        + " pantry " + e.name + " chest | vc \\<n> | storage");
-            }
-            default -> Msg.error(s, "Usage: /" + label + " pantry " + e.name + " chest | vc \\<n> | storage");
-        }
-    }
-
-    /** Makes a placed container the employee's pantry (from the command or its card). */
-    static void setPantryChest(ArcEmployees plugin, Player p, Employee e, Block b) {
-        if (!plugin.settings().chestsEnabled) {
-            Msg.error(p, "Placed chests are turned off in the config.");
-            return;
-        }
-        if (!p.hasPermission("employees.admin")
-                && !plugin.manager().mayUseChest(e.owner, b.getWorld().getName(), b.getX(), b.getY(), b.getZ())) {
-            Msg.error(p, "Someone else's employees already use that chest.");
-            return;
-        }
-        plugin.manager().setPantry(e, StorageTarget.chest(b));
-        Msg.send(p, "<green>" + e.name + " will take their food from that " + b.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ')
-                + ".</green> <gray>Keep some bread (or any food) in it.");
-    }
-
     // ── tab completion ────────────────────────────────────────────────────
 
     @Override
@@ -1649,7 +1541,7 @@ final class EmployeesCommand implements TabExecutor {
         }
         if (first.equals("chests")) {
             if (args.length == 2) out.addAll(List.of("organize", "move"));
-            else if (args.length == 3 && args[1].equalsIgnoreCase("move")) for (JobType t : JobType.values()) out.add(t.key());
+            else if (args.length == 3 && args[1].equalsIgnoreCase("move")) for (JobType t : JobType.WORK) out.add(t.key());
             else if (args.length == 4) out.addAll(List.of("100", "200", "300"));
             String last = args[args.length - 1].toLowerCase(Locale.ROOT);
             out.removeIf(o -> !o.startsWith(last));
@@ -1712,7 +1604,7 @@ final class EmployeesCommand implements TabExecutor {
         } else if (args.length == 2) {
             String sub = args[0].toLowerCase(Locale.ROOT);
             if (sub.equals("hire") || sub.equals("help")) {
-                for (JobType t : JobType.values()) out.add(t.key());
+                for (JobType t : JobType.WORK) out.add(t.key());
             } else if (sub.equals("config") && s.hasPermission("employees.admin")) {
                 for (String k : plugin.getConfig().getKeys(true)) if (!plugin.getConfig().isConfigurationSection(k)) out.add(k);
                 String last = args[1].toLowerCase(Locale.ROOT);
@@ -1740,7 +1632,6 @@ final class EmployeesCommand implements TabExecutor {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "area" -> out.addAll(List.of("worldedit", "radius", "pos1", "pos2", "show", "bedrock"));
                 case "storage" -> out.addAll(List.of("vc", "chest", "backpack"));
-                case "pantry" -> out.addAll(List.of("chest", "vc", "storage"));
                 case "skin" -> {
                     out.addAll(List.of("default", "texture"));
                     for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
@@ -1748,7 +1639,6 @@ final class EmployeesCommand implements TabExecutor {
                 case "fire" -> out.add("confirm");
                 case "zone", "zones" -> out.addAll(List.of("add", "remove", "show", "clear", "list"));
                 case "stalls", "stall" -> out.addAll(List.of("add", "show", "job", "want", "reroll", "remove", "move", "list"));
-                case "away" -> out.addAll(List.of("work", "rest"));
                 case "route", "routes" -> out.addAll(List.of("list", "add", "remove", "clear"));
                 case "repair" -> out.addAll(List.of("on", "off", "snapshot", "status"));
                 case "craft", "crafting" -> out.addAll(List.of("on", "off", "never"));

@@ -112,6 +112,7 @@ final class EmployeeStore {
         if (job == null) throw new IllegalArgumentException("unknown job " + savedJob);
         Employee e = new Employee(id, UUID.fromString(s.getString("owner")), job, s.getString("name", "Employee"));
         e.hiredAt = s.getLong("hired-at");
+        if (job == JobType.CITIZEN) e.status = "At home";
         e.villagerType = s.getString("villager-type");
         e.personality = Personality.parse(s.getString("personality"));
         if (e.personality == null) e.personality = Personality.random(random);   // hired before personalities existed
@@ -130,6 +131,8 @@ final class EmployeeStore {
             }
         }
         e.paused = s.getBoolean("paused");
+        e.contract = s.getString("contract");
+        e.lore.addAll(s.getStringList("lore"));
         e.food = Math.max(0, s.getDouble("food", 33));   // from before food: a few days' worth to start with
         if (s.isConfigurationSection("pantry")) e.pantry = StorageTarget.load(s.getConfigurationSection("pantry"));
         e.skin = Skin.load(s.getConfigurationSection("skin"), random);
@@ -321,6 +324,8 @@ final class EmployeeStore {
                 if (e.siteArea != null) e.siteArea.save(s.createSection("home-site-area"));
             }
             s.set("paused", e.paused);
+            if (e.contract != null) s.set("contract", e.contract);
+            if (!e.lore.isEmpty()) s.set("lore", e.lore);
             s.set("food", Math.round(e.food * 100) / 100.0);
             if (e.pantry.kind() != StorageTarget.Kind.NONE) e.pantry.save(s.createSection("pantry"));
             e.skin.save(s.createSection("skin"));

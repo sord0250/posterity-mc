@@ -216,18 +216,39 @@ public final class EmployeeManager {
     /** Nobody on the server this tick. */
     private boolean empty;
 
-    /**
-     * Resting: nobody is on the server and the owner hasn't told this one to
-     * work while everyone's away. It does nothing (and eats nothing).
-     */
+    /** Resting: nobody is on the server. It does nothing (the NPCBA doesn't charge for it either: counters don't move). */
     public boolean resting(Employee e) {
-        return empty && !e.worksAway && plugin.settings().restWhenEmpty;
+        return empty && plugin.settings().restWhenEmpty;
+    }
+
+    /** Citizens near a player this second (they only think then); refreshed every 20 ticks. */
+    private final Set<UUID> citizensAwake = new HashSet<>();
+
+    private void wakeCitizens() {
+        citizensAwake.clear();
+        int r = plugin.citizens() == null ? 64 : plugin.citizens().thinkRadius();
+        double r2 = (double) r * r;
+        for (Employee e : employees.values()) {
+            if (e.job != JobType.CITIZEN || e.location.getWorld() == null) continue;
+            for (Player p : e.location.getWorld().getPlayers()) {
+                if (p.getLocation().distanceSquared(e.location) <= r2) {
+                    citizensAwake.add(e.id);
+                    break;
+                }
+            }
+        }
     }
 
     private void tick() {
         empty = Bukkit.getOnlinePlayers().isEmpty();
+        if (Bukkit.getCurrentTick() % 20 == 0) wakeCitizens();
         for (Employee e : employees.values()) {
             try {
+                if (e.job == JobType.CITIZEN && !citizensAwake.contains(e.id)) {
+                    // Nobody about: a citizen doesn't think (or even appear, if its chunk is only loaded by something else).
+                    if (e.isLoaded()) ensureEntity(e);
+                    continue;
+                }
                 if (ensureEntity(e)) e.worker.tick();
             } catch (RuntimeException ex) {
                 // One broken employee must not stop the others; log it at most once a minute.
@@ -292,7 +313,7 @@ public final class EmployeeManager {
             mm.setImmovable(true);
             mm.setCustomNameVisible(true);
             mm.getPersistentDataContainer().set(entityKey, PersistentDataType.STRING, e.id.toString());
-            mm.getEquipment().setItemInMainHand(new ItemStack(plugin.settings().job(e.job).tool()));
+            if (e.job.isWork()) mm.getEquipment().setItemInMainHand(new ItemStack(plugin.settings().job(e.job).tool()));
             ItemStack[] worn = new ItemStack[4];
             for (int i = 0; i < 4; i++) worn[i] = e.armor[i] == null ? null : e.armor[i].clone();
             mm.getEquipment().setArmorContents(worn);
@@ -338,7 +359,10 @@ public final class EmployeeManager {
      * (see Activity): "⚒ Harvesting wheat", "☾ Sleeping in bed", "⚠ Too hungry to work".
      */
     private void applyLabel(Employee e, Mannequin m) {
-        Component name = Component.text(e.name, NamedTextColor.GOLD).append(Component.text(" · " + e.job.display(), NamedTextColor.GRAY));
+        Component name = e.contract != null
+                ? Component.text("[NPCBA] ", NamedTextColor.YELLOW).append(Component.text(e.name, NamedTextColor.GOLD))
+                        .append(Component.text(" · " + e.job.display(), NamedTextColor.GRAY))
+                : Component.text(e.name, NamedTextColor.GOLD).append(Component.text(" · " + e.job.display(), NamedTextColor.GRAY));
         if (!name.equals(m.customName())) m.customName(name);
         Component desc = Activity.line(plugin, e);
         if (!desc.equals(lastLine.put(e.id, desc))) m.setDescription(desc);
@@ -352,7 +376,7 @@ public final class EmployeeManager {
     /** Re-equips tools after a config reload. */
     void refreshEquipment() {
         for (Employee e : employees.values()) {
-            if (e.isLoaded()) e.entity.getEquipment().setItemInMainHand(new ItemStack(plugin.settings().job(e.job).tool()));
+            if (e.isLoaded() && e.job.isWork()) e.entity.getEquipment().setItemInMainHand(new ItemStack(plugin.settings().job(e.job).tool()));
         }
     }
 
@@ -360,9 +384,9 @@ public final class EmployeeManager {
 
     // ── homes ─────────────────────────────────────────────────────────────
 
-    /** True if homes are switched on and this employee has none: it works unhappily and slower. */
+    /** A citizen without a bed. (NPCBA workers have no homes: they sleep on a bedroll at work.) */
     public boolean homeless(Employee e) {
-        return plugin.settings().homesEnabled && e.house == null;
+        return e.job == JobType.CITIZEN && e.house == null;
     }
 
     /** The employee (anyone's) whose home has this bed, or null. */
@@ -409,7 +433,9 @@ public final class EmployeeManager {
     public long countInKingdom(String kingdom) {
         if (kingdom == null) return 0;
         long n = 0;
-        for (Employee e : employees.values()) if (kingdom.equalsIgnoreCase(plugin.kingdomBridge().kingdomOf(e.owner))) n++;
+        for (Employee e : employees.values()) {
+            if (e.job == JobType.CITIZEN && kingdom.equalsIgnoreCase(plugin.kingdomBridge().kingdomOf(e.owner))) n++;
+        }
         return n;
     }
 
@@ -423,7 +449,7 @@ public final class EmployeeManager {
     /** Whose employee already delivers to, pulls from, or eats from this chest, or null if nobody does yet. */
     public UUID chestClaimant(String world, int x, int y, int z) {
         for (Employee e : employees.values()) {
-            if (chestHere(e.storage, world, x, y, z) || chestHere(e.pantry, world, x, y, z)) return e.owner;
+            if (chestHere(e.storage, world, x, y, z)) return e.owner;
             for (StorageTarget t : e.supply) if (chestHere(t, world, x, y, z)) return e.owner;
         }
         return null;
@@ -512,7 +538,15 @@ public final class EmployeeManager {
     /** The owner, a player the owner trusts to manage them, or an admin. */
     public boolean canManage(CommandSender sender, Employee e) {
         if (sender.hasPermission("employees.admin")) return true;
-        return sender instanceof Player p && (p.getUniqueId().equals(e.owner) || plugin.managers().trusts(e.owner, p.getUniqueId()));
+        if (!(sender instanceof Player p)) return false;
+        if (p.getUniqueId().equals(e.owner) || plugin.managers().trusts(e.owner, p.getUniqueId())) return true;
+        return e.job == JobType.CITIZEN && rules(p.getUniqueId(), e);
+    }
+
+    /** True if this player owns or rules the kingdom this citizen lives in (its owner's kingdom). */
+    public boolean rules(UUID player, Employee e) {
+        String mine = plugin.kingdomBridge().kingdomOf(player);
+        return mine != null && mine.equalsIgnoreCase(kingdomOf(e));
     }
 
     public boolean nameTaken(UUID owner, String name) {
@@ -544,12 +578,11 @@ public final class EmployeeManager {
         e.skin = Skin.random(random);
         e.personality = Personality.random(random);
         e.hiredAt = System.currentTimeMillis();
-        e.food = plugin.settings().foodTopUpDays * plugin.settings().foodPerDay;   // turns up having eaten
         Location feet = standingSpot(at);
         e.home = feet.clone();
         e.location = feet.clone();
-        e.area = defaultArea(job, at);
-        e.storage = job == JobType.COURIER ? StorageTarget.NONE : defaultStorage(owner, job);   // a courier only carries
+        e.area = job == JobType.CITIZEN ? null : defaultArea(job, at);
+        e.storage = job == JobType.COURIER || job == JobType.CITIZEN ? StorageTarget.NONE : defaultStorage(owner, job);   // a courier only carries
         switch (job) {
             case MINER -> e.filter.addAll(plugin.settings().minerTargets);
             case SMELTER -> e.filter.addAll(plugin.settings().smelterInputs);
@@ -671,6 +704,41 @@ public final class EmployeeManager {
         save();
     }
 
+    /** Why an NPCBA worker can't use this chest (within 150 blocks of another kingdom's Core), or null. */
+    public String foreignChest(Employee e, StorageTarget t) {
+        if (e.contract == null || t == null || t.kind() != StorageTarget.Kind.CHEST || t.pos() == null) return null;
+        String k = plugin.kingdomBridge().foreignCoreNear(kingdomOf(e), t.world(), t.pos().x(), t.pos().z(), 150);
+        return k == null ? null : "That chest is within 150 blocks of " + k + "'s Core: NPCBA workers don't work near other kingdoms.";
+    }
+
+    /**
+     * Takes an employee out of the world without firing it the old way: no
+     * villager comes back and nothing is dropped. Returns what it carried
+     * (backpack and armour) for the caller to hand on (an NPCBA worker's
+     * storage, a mailbox).
+     */
+    public List<ItemStack> dismiss(Employee e) {
+        if (e.worker != null) e.worker.interrupt();
+        if (e.homeSite != null) plugin.homeSites().clear(e);
+        for (var viewer : List.copyOf(e.backpack.getViewers())) viewer.closeInventory();
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemStack s : e.backpack.getContents()) if (s != null && !s.getType().isAir()) items.add(s);
+        e.backpack.clear();
+        for (int i = 0; i < e.armor.length; i++) {
+            if (e.armor[i] != null && !e.armor[i].getType().isAir()) items.add(e.armor[i]);
+            e.armor[i] = null;
+        }
+        items.addAll(e.spill);
+        e.spill.clear();
+        despawn(e);
+        employees.remove(e.id);
+        spawnRetryAt.remove(e.id);
+        plugin.ledger().forget(e.id);
+        refreshTickets();
+        save();
+        return items;
+    }
+
     /** Puts the employee somewhere else (any world) without changing its home or area: a bodyguard catching up. */
     public void teleport(Employee e, Location at) {
         e.location = at.clone();
@@ -789,13 +857,6 @@ public final class EmployeeManager {
         markDirty();
     }
 
-    /** Where it gets its food; NONE = wherever it delivers. */
-    public void setPantry(Employee e, StorageTarget target) {
-        e.pantry = target;
-        refreshTickets();
-        markDirty();
-    }
-
     public void setPaused(Employee e, boolean paused) {
         if (e.paused == paused) return;
         if (paused) e.worker.interrupt();
@@ -828,6 +889,7 @@ public final class EmployeeManager {
         if (plugin.settings().keepLoaded) {
             for (Employee e : employees.values()) {
                 if (resting(e)) continue;   // nobody's on to see it rest, and it isn't working: no reason to keep its chunks loaded
+                if (e.job == JobType.CITIZEN) continue;   // citizens only live while a player is about: never kept loaded
                 if (e.area != null) {
                     WorkArea a = e.area.expand(8, 0);
                     for (int cx = a.minX() >> 4; cx <= a.maxX() >> 4; cx++) {
@@ -846,9 +908,6 @@ public final class EmployeeManager {
                 }
                 if (e.storage.kind() == StorageTarget.Kind.CHEST) {
                     add(want, e.storage.world(), e.storage.pos().x() >> 4, e.storage.pos().z() >> 4);
-                }
-                if (e.pantry.kind() == StorageTarget.Kind.CHEST) {
-                    add(want, e.pantry.world(), e.pantry.pos().x() >> 4, e.pantry.pos().z() >> 4);
                 }
                 if (e.house != null) add(want, e.house.world, e.house.bed.x() >> 4, e.house.bed.z() >> 4);   // it goes home to sleep
                 for (StorageTarget t : e.supply) {

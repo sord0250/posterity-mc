@@ -1,0 +1,908 @@
+package site.remotearc.employees.npcba;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Registry;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.MerchantRecipe;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import site.remotearc.employees.ArcEmployees;
+import site.remotearc.employees.Employee;
+import site.remotearc.employees.EmployeeManager;
+import site.remotearc.employees.Personality;
+import site.remotearc.employees.Skin;
+import site.remotearc.employees.gui.Describe;
+import site.remotearc.employees.job.JobType;
+import site.remotearc.employees.storage.StorageTarget;
+import site.remotearc.employees.util.Items;
+import site.remotearc.employees.util.Msg;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Level;
+
+/**
+ * The NPCBA's workers' guild: a roster of named workers, each with one job,
+ * hired out on prepaid contracts.
+ *
+ * The roster is twice the number of active players (on in the last 14
+ * days), at least 10 and at most 40: one of every job, the rest shared out by
+ * what players have asked for over the last 14 days. A worker that comes
+ * back free while its job has more workers than it needs retrains into the
+ * job that is shortest.
+ *
+ * A contract is paid up front, in coins taken from your inventory, and sized
+ * in the job's own units (logs cut, crops harvested, ...). Every 5 seconds the
+ * worker's counters are read and charged against what you paid. It ends when
+ * the work is done, when you cancel, or when you've been away for 7 days:
+ * what it carries goes to its storage (the rest to your mailbox) and the
+ * coins it didn't use come back. No worker free for that job: you join its
+ * queue (coins held) and get the next one; leaving the queue refunds you.
+ */
+public final class Guild {
+
+    public enum State { QUEUED, READY, ACTIVE }
+
+    /** One worker on the roster. Free workers don't exist in the world. */
+    static final class Member {
+        final String name;
+        JobType job;
+        Skin skin;
+        Personality personality;
+        /** Changes of job, newest last ("Was a miner until December 2026"). */
+        final List<String> notes = new ArrayList<>();
+        String contract;
+
+        Member(String name, JobType job, Skin skin, Personality personality) {
+            this.name = name;
+            this.job = job;
+            this.skin = skin;
+            this.personality = personality;
+        }
+    }
+
+    /** One contract, from paying to the end. */
+    public static final class Contract {
+        public final String id;
+        public final UUID owner;
+        public final JobType job;
+        public State state = State.QUEUED;
+        public String worker;
+        public UUID employee;
+        /** Coins paid in (held), top-ups included. */
+        public int paid;
+        /** The work bought, in the job's units. */
+        public double units;
+        /** The work done so far, in the job's units. */
+        public double done;
+        /** Coins charged for enchantment orders (traders). */
+        public int extra;
+        /** Ticks on duty (guards are paid by the Minecraft day). */
+        public long dutyTicks;
+        /** "Small", "Exact amount", a blueprint's name. */
+        public String label;
+        public long created, started;
+        /** Enchantment orders waiting: "mending 1", "fortune 3". */
+        public final List<String> orders = new ArrayList<>();
+
+        Contract(String id, UUID owner, JobType job) {
+            this.id = id;
+            this.owner = owner;
+            this.job = job;
+        }
+
+        /** The work done at the job's price, plus orders. */
+        public double used(Guild g) {
+            return done / g.unitsPerCoin(job) + extra;
+        }
+
+        /**
+         * Coins used so far: the work at the job's price plus orders, never
+         * more than paid, and once the worker has come out at least the
+         * minimum (a call-out fee: starting and cancelling straight away isn't free).
+         */
+        public double charged(Guild g) {
+            double floor = state == State.ACTIVE ? Math.min(paid, MIN_COINS) : 0;
+            return Math.min(paid, Math.max(floor, used(g)));
+        }
+    }
+
+    private static final long DAY = 24L * 3600 * 1000;
+    static final int MIN_COINS = 2;
+    private static final int RULE_RADIUS = 150;
+
+    private final Npcba npcba;
+    private final ArcEmployees plugin;
+    private final File file;
+    private final Random random = new Random();
+    private final Map<String, Member> roster = new LinkedHashMap<>();
+    private final Map<String, Contract> contracts = new LinkedHashMap<>();
+    /** Demand over the last 14 days: {millis, job ordinal}, a contract started or a queue joined. */
+    private final List<long[]> demand = new ArrayList<>();
+    /** Each player's last hire (millis), for the one-every-5-seconds limit. */
+    private final Map<UUID, Long> lastHire = new java.util.HashMap<>();
+    private boolean dirty;
+    private volatile boolean writing;
+    private int activeCache = -1;
+    private long activeAt;
+
+    Guild(Npcba npcba) {
+        this.npcba = npcba;
+        this.plugin = npcba.plugin();
+        this.file = new File(new File(plugin.getDataFolder(), "npcba"), "guild.yml");
+        load();
+    }
+
+    // ── prices ────────────────────────────────────────────────────────────
+
+    private static final Map<JobType, Double> DEFAULT_PRICE = new EnumMap<>(Map.of(
+            JobType.LUMBERJACK, 20.0, JobType.FARMER, 40.0, JobType.MINER, 10.0, JobType.QUARRY, 50.0,
+            JobType.BUILDER, 100.0, JobType.SMELTER, 320.0, JobType.RANCHER, 10.0, JobType.TRADER, 20.0,
+            JobType.COURIER, 1280.0, JobType.BODYGUARD, 1.0));
+
+    /** How much of the job's work one coin buys. */
+    public double unitsPerCoin(JobType job) {
+        double d = plugin.getConfig().getDouble("npcba.prices." + job.key(), DEFAULT_PRICE.getOrDefault(job, 10.0));
+        return d > 0 ? d : DEFAULT_PRICE.getOrDefault(job, 10.0);
+    }
+
+    /** "logs cut", "crops harvested", "days on duty". */
+    public static String unit(JobType job) {
+        return switch (job) {
+            case LUMBERJACK -> "logs cut";
+            case FARMER -> "crops harvested";
+            case MINER -> "ores mined";
+            case QUARRY -> "blocks dug";
+            case BUILDER -> "blocks placed or repaired";
+            case SMELTER -> "items smelted";
+            case RANCHER -> "animals bred, culled or sheared";
+            case TRADER -> "trades made";
+            case COURIER -> "items moved";
+            case BODYGUARD -> "Minecraft days on duty";
+            case CITIZEN -> "nothing";
+        };
+    }
+
+    /** The job's work so far, read from its counters (guards: days on duty). */
+    double counter(Contract c, Employee e) {
+        Employee.Stats s = e.stats;
+        return switch (c.job) {
+            case LUMBERJACK -> s.logsCut;
+            case FARMER -> s.cropsHarvested;
+            case MINER -> s.oresMined;
+            case QUARRY -> s.blocksMined;
+            case BUILDER -> s.blocksPlaced + s.blocksRepaired;
+            case SMELTER -> s.itemsSmelted;
+            case RANCHER -> s.animalsBred + s.animalsCulled + s.sheepSheared;
+            case TRADER -> s.tradesMade;
+            case COURIER -> s.itemsMoved;
+            case BODYGUARD -> c.dutyTicks / 24000.0;
+            case CITIZEN -> 0;
+        };
+    }
+
+    /** Coins for {@code units} of work (rounded up), at least the minimum. */
+    public int priceOf(JobType job, double units) {
+        return Math.max(MIN_COINS, (int) Math.ceil(units / unitsPerCoin(job) - 1e-9));
+    }
+
+    // ── the roster ────────────────────────────────────────────────────────
+
+    /** Players on in the last 14 days (cached for an hour). */
+    public int activePlayers() {
+        long now = System.currentTimeMillis();
+        if (activeCache >= 0 && now - activeAt < 3600_000) return Math.max(activeCache, Bukkit.getOnlinePlayers().size());
+        Set<UUID> seen = new HashSet<>();
+        for (Player p : Bukkit.getOnlinePlayers()) seen.add(p.getUniqueId());
+        for (OfflinePlayer op : Bukkit.getOfflinePlayers()) {
+            if (now - op.getLastSeen() <= 14 * DAY) seen.add(op.getUniqueId());
+        }
+        activeCache = seen.size();
+        activeAt = now;
+        return activeCache;
+    }
+
+    /** 2 per active player, 10 to 40. */
+    public int targetSize() {
+        int min = plugin.getConfig().getInt("npcba.roster.min", 10), max = plugin.getConfig().getInt("npcba.roster.max", 40);
+        int per = plugin.getConfig().getInt("npcba.roster.per-active-player", 2);
+        return Math.max(Math.max(min, JobType.WORK.size()), Math.min(max, per * activePlayers()));
+    }
+
+    /** How many workers each job should have: one each, the rest by demand over the last 14 days. */
+    public Map<JobType, Integer> targets() {
+        Map<JobType, Integer> t = new EnumMap<>(JobType.class);
+        for (JobType j : JobType.WORK) t.put(j, 1);
+        int rest = targetSize() - JobType.WORK.size();
+        if (rest <= 0) return t;
+        long since = System.currentTimeMillis() - 14 * DAY;
+        demand.removeIf(d -> d[0] < since);
+        Map<JobType, Integer> asked = new EnumMap<>(JobType.class);
+        for (long[] d : demand) {
+            JobType j = JobType.values()[(int) d[1]];
+            if (j.isWork()) asked.merge(j, 1, Integer::sum);
+        }
+        int total = asked.values().stream().mapToInt(Integer::intValue).sum();
+        if (total == 0) {
+            // Nobody's asked for anything yet: share them round the jobs evenly.
+            for (int i = 0; i < rest; i++) t.merge(JobType.WORK.get(i % JobType.WORK.size()), 1, Integer::sum);
+            return t;
+        }
+        // Largest remainder: each job's share of the rest, whole workers first, then the biggest fractions.
+        Map<JobType, Double> frac = new EnumMap<>(JobType.class);
+        int given = 0;
+        for (JobType j : JobType.WORK) {
+            double share = rest * asked.getOrDefault(j, 0) / (double) total;
+            int whole = (int) Math.floor(share);
+            t.merge(j, whole, Integer::sum);
+            given += whole;
+            frac.put(j, share - whole);
+        }
+        List<JobType> order = new ArrayList<>(JobType.WORK);
+        order.sort((a, b) -> Double.compare(frac.get(b), frac.get(a)));
+        for (int i = 0; given < rest; i++, given++) t.merge(order.get(i % order.size()), 1, Integer::sum);
+        return t;
+    }
+
+    private Map<JobType, Integer> counts() {
+        Map<JobType, Integer> c = new EnumMap<>(JobType.class);
+        for (JobType j : JobType.WORK) c.put(j, 0);
+        for (Member m : roster.values()) c.merge(m.job, 1, Integer::sum);
+        return c;
+    }
+
+    /** The job furthest under its target, or null if none is under. */
+    private JobType shortest(Map<JobType, Integer> targets, Map<JobType, Integer> counts) {
+        JobType best = null;
+        int gap = 0;
+        for (JobType j : JobType.WORK) {
+            int g = targets.get(j) - counts.getOrDefault(j, 0);
+            if (g > gap) {
+                gap = g;
+                best = j;
+            }
+        }
+        return best;
+    }
+
+    /** Grows or shrinks the roster to its size (only free workers leave), then hands queued contracts to free workers. */
+    void balance() {
+        Map<JobType, Integer> targets = targets();
+        int size = targetSize();
+        while (roster.size() < size) {
+            Map<JobType, Integer> counts = counts();
+            JobType j = shortest(targets, counts);
+            if (j == null) j = JobType.WORK.get(random.nextInt(JobType.WORK.size()));
+            Member m = new Member(newName(), j, Skin.random(random), Personality.random(random));
+            roster.put(m.name.toLowerCase(Locale.ROOT), m);
+            dirty = true;
+        }
+        while (roster.size() > size) {
+            Map<JobType, Integer> counts = counts();
+            Member leave = null;
+            int over = 0;
+            for (Member m : roster.values()) {
+                if (m.contract != null) continue;
+                int o = counts.get(m.job) - targets.get(m.job);
+                if (counts.get(m.job) > 1 && o > over) {
+                    over = o;
+                    leave = m;
+                }
+            }
+            if (leave == null) break;
+            roster.remove(leave.name.toLowerCase(Locale.ROOT));
+            npcba.gossip(null, leave.name + " left the NPCBA guild to see the world.");
+            dirty = true;
+        }
+        for (Member m : roster.values()) if (m.contract == null) retrainIfSpare(m, targets);
+        for (Member m : new ArrayList<>(roster.values())) if (m.contract == null) assignNext(m);
+    }
+
+    private String newName() {
+        List<String> pool = new ArrayList<>(plugin.settings().names);
+        pool.addAll(List.of("Alder", "Briar", "Corin", "Dell", "Elm", "Fennel", "Garnet", "Hollis", "Iris", "Jasper", "Kestrel", "Linden",
+                "Marlo", "Nell", "Orrin", "Pell", "Quill", "Rowan", "Sorrel", "Tamsin", "Umber", "Vale", "Wren", "Yarrow", "Zephyr",
+                "Ash", "Birch", "Clover", "Dusk", "Ember", "Flint", "Gale", "Heath", "Ivy", "Juniper", "Knox", "Lark", "Moss", "Nettle"));
+        Collections.shuffle(pool, random);
+        // Not a name a citizen (or anyone's NPC) already has, so "Ned" in chat is never two people.
+        java.util.Set<String> taken = new java.util.HashSet<>();
+        for (var e : plugin.manager().all()) taken.add(e.name.toLowerCase(Locale.ROOT));
+        for (String n : pool) {
+            String k = n.toLowerCase(Locale.ROOT);
+            if (EmployeeManager.NAME.matcher(n).matches() && !roster.containsKey(k) && !taken.contains(k)) return n;
+        }
+        for (int i = 1; ; i++) if (!roster.containsKey(("worker" + i))) return "Worker" + i;
+    }
+
+    /** Back from a contract while its job has more workers than it needs: it learns the shortest job. */
+    private void retrainIfSpare(Member m, Map<JobType, Integer> targets) {
+        Map<JobType, Integer> counts = counts();
+        if (counts.get(m.job) <= targets.get(m.job)) return;
+        if (hasQueue(m.job)) return;   // people are waiting for this job: stays
+        JobType to = shortest(targets, counts);
+        if (to == null || to == m.job) return;
+        String was = m.job.display().toLowerCase(Locale.ROOT);
+        m.notes.add("Was a " + was + " until " + java.time.LocalDate.now().getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)
+                + " " + java.time.LocalDate.now().getYear() + ", then retrained as a " + to.display().toLowerCase(Locale.ROOT) + ".");
+        while (m.notes.size() > 3) m.notes.remove(0);
+        npcba.gossip(null, m.name + " from the NPCBA just retrained from " + was + " to " + to.display().toLowerCase(Locale.ROOT) + ".");
+        m.job = to;
+        dirty = true;
+    }
+
+    public Member member(String name) {
+        return name == null ? null : roster.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    public List<Member> roster() {
+        return List.copyOf(roster.values());
+    }
+
+    public String memberName(Member m) {
+        return m.name;
+    }
+
+    public JobType memberJob(Member m) {
+        return m.job;
+    }
+
+    public String memberContract(Member m) {
+        return m.contract;
+    }
+
+    public List<String> memberNotes(Member m) {
+        return List.copyOf(m.notes);
+    }
+
+    public Personality memberTrait(Member m) {
+        return m.personality;
+    }
+
+    private Member freeWorker(JobType job) {
+        for (Member m : roster.values()) if (m.job == job && m.contract == null) return m;
+        return null;
+    }
+
+    public int freeCount(JobType job) {
+        int n = 0;
+        for (Member m : roster.values()) if (m.job == job && m.contract == null) n++;
+        return n;
+    }
+
+    private boolean hasQueue(JobType job) {
+        for (Contract c : contracts.values()) if (c.job == job && c.state == State.QUEUED) return true;
+        return false;
+    }
+
+    public int queueLength(JobType job) {
+        int n = 0;
+        for (Contract c : contracts.values()) if (c.job == job && c.state == State.QUEUED) n++;
+        return n;
+    }
+
+    /** Where this contract stands in its job's queue (1 = next), or 0. */
+    public int queuePosition(Contract c) {
+        if (c.state != State.QUEUED) return 0;
+        int n = 0;
+        for (Contract o : contracts.values()) {
+            if (o.job == c.job && o.state == State.QUEUED) n++;
+            if (o == c) return n;
+        }
+        return 0;
+    }
+
+    /** Gives a free worker the oldest queued contract for its job, if there is one. */
+    private void assignNext(Member m) {
+        if (m.contract != null) return;
+        for (Contract c : contracts.values()) {
+            if (c.state == State.QUEUED && c.job == m.job) {
+                assign(c, m);
+                return;
+            }
+        }
+    }
+
+    private void assign(Contract c, Member m) {
+        c.worker = m.name;
+        c.state = State.READY;
+        m.contract = c.id;
+        dirty = true;
+        npcba.bank().notice(c.owner, "<gold>" + m.name + " the " + c.job.display().toLowerCase(Locale.ROOT) + " is ready to work for you.</gold> "
+                + "<gray>Stand where they should work, then <click:run_command:/npcba start " + m.name + "><green>[Start here]</green></click>"
+                + " <gray>(or /npcba start " + m.name + ")");
+    }
+
+    // ── contracts ─────────────────────────────────────────────────────────
+
+    public List<Contract> contractsOf(UUID owner) {
+        List<Contract> out = new ArrayList<>();
+        for (Contract c : contracts.values()) if (c.owner.equals(owner)) out.add(c);
+        return out;
+    }
+
+    public Contract contract(String id) {
+        return id == null ? null : contracts.get(id);
+    }
+
+    public Collection<Contract> allContracts() {
+        return Collections.unmodifiableCollection(contracts.values());
+    }
+
+    /** The contract an employee is working, or null. */
+    public Contract contractOf(Employee e) {
+        return e.contract == null ? null : contracts.get(e.contract);
+    }
+
+    /** A player's contract by its worker's name (or the only one they have, for null). */
+    public Contract find(UUID owner, String worker) {
+        List<Contract> mine = contractsOf(owner);
+        if (worker == null) return mine.size() == 1 ? mine.get(0) : null;
+        for (Contract c : mine) if (c.worker != null && c.worker.equalsIgnoreCase(worker)) return c;
+        for (Contract c : mine) if (c.id.equalsIgnoreCase(worker)) return c;
+        return null;
+    }
+
+    public int maxPerPlayer() {
+        return Math.max(1, plugin.getConfig().getInt("npcba.contracts-per-player", 2));
+    }
+
+    /**
+     * Hires a worker: takes the coins from the player's inventory and starts a
+     * contract for {@code units} of the job's work (queued if nobody's free).
+     * Returns null on success, or why not.
+     */
+    public String hire(Player p, JobType job, double units, String label) {
+        if (job == null || !job.isWork()) return "That isn't a job the NPCBA hires out.";
+        if (units <= 0 || Double.isNaN(units) || units > 1_000_000) return "Pick an amount of work.";
+        long now = System.currentTimeMillis();
+        Long last = lastHire.get(p.getUniqueId());
+        if (last != null && now - last < 5000) return "One hire every 5 seconds, please.";
+        if (contractsOf(p.getUniqueId()).size() >= maxPerPlayer()) {
+            return "You already have " + maxPerPlayer() + " contracts (queued ones count). Wait for one to finish, or cancel one.";
+        }
+        if (p.getGameMode() != org.bukkit.GameMode.SURVIVAL && !p.hasPermission("employees.admin")) {
+            return "Hiring takes coins from your inventory in survival mode.";
+        }
+        int coins = priceOf(job, units);
+        if (!Coins.take(p, coins)) {
+            return "That costs " + Coins.text(coins) + " and you're carrying " + Coins.count(p) + ". Coins come from your inventory"
+                    + " (not chests): deposit diamonds with /npcba deposit.";
+        }
+        lastHire.put(p.getUniqueId(), now);
+        npcba.bank().spent(p.getUniqueId(), coins, "hired a " + job.display().toLowerCase(Locale.ROOT) + " (" + label + ")");
+        Contract c = new Contract(UUID.randomUUID().toString().substring(0, 8), p.getUniqueId(), job);
+        c.paid = coins;
+        c.units = units;
+        c.label = label;
+        c.created = now;
+        contracts.put(c.id, c);
+        demand.add(new long[]{now, job.ordinal()});
+        dirty = true;
+        Member m = freeWorker(job);
+        if (m != null) assign(c, m);
+        else {
+            Msg.send(p, "<gold>Paid " + Coins.text(coins) + ".</gold> <gray>Every " + job.display().toLowerCase(Locale.ROOT)
+                    + " is busy: you're number <white>" + queuePosition(c) + "</white> in the queue. You'll hear when one is free;"
+                    + " leaving the queue gives the coins back.");
+        }
+        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + units + " " + unit(job) + ").");
+        return null;
+    }
+
+    /** Puts a READY contract's worker to work where the player stands. Null on success, or why not. */
+    public String start(Player p, String worker) {
+        Contract c = null;
+        for (Contract o : contractsOf(p.getUniqueId())) {
+            if (o.state != State.READY) continue;
+            if (worker == null || worker.equalsIgnoreCase(o.worker)) {
+                c = o;
+                break;
+            }
+        }
+        if (c == null) {
+            return worker == null ? "None of your workers is waiting to start. (/npcba contracts)" : worker + " isn't waiting to start for you.";
+        }
+        Location at = p.getLocation();
+        String near = foreignCore(p.getUniqueId(), at);
+        if (near != null) return "That's within " + RULE_RADIUS + " blocks of " + near + "'s Core: NPCBA workers don't work near other kingdoms.";
+        Member m = member(c.worker);
+        EmployeeManager mgr = plugin.manager();
+        String name = c.worker;
+        for (int n = 2; mgr.nameTaken(p.getUniqueId(), name); n++) name = c.worker + n;
+        Employee e = mgr.hire(p.getUniqueId(), c.job, name, at);
+        e.contract = c.id;
+        if (m != null) {
+            e.skin = m.skin;
+            e.personality = m.personality;
+        }
+        mgr.applySkin(e);
+        mgr.updateLabel(e);
+        c.employee = e.id;
+        c.state = State.ACTIVE;
+        c.started = System.currentTimeMillis();
+        mgr.save();
+        dirty = true;
+        Msg.send(p, "<gold>" + e.name + " the " + c.job.display().toLowerCase(Locale.ROOT) + " is here.</gold> <gray>They work the area round this spot."
+                + " Right-click them to change their work area or where they deliver. The contract ends after <white>" + fmt(c.units) + " "
+                + unit(c.job) + "</white>; unused coins come back.");
+        return null;
+    }
+
+    /** The name of another kingdom whose Core is within 150 blocks of this spot, or null. */
+    public String foreignCore(UUID player, Location at) {
+        if (at == null || at.getWorld() == null) return null;
+        String own = plugin.kingdomBridge().kingdomOf(player);
+        return plugin.kingdomBridge().foreignCoreNear(own, at.getWorld().getName(), at.getX(), at.getZ(), RULE_RADIUS);
+    }
+
+    /** Adds coins to a contract (more work). Null on success, or why not. */
+    public String topUp(Player p, Contract c, int coins) {
+        if (c == null || !c.owner.equals(p.getUniqueId())) return "That isn't your contract.";
+        if (coins < 1 || coins > 10_000) return "Top up by at least 1 coin.";
+        if (!Coins.take(p, coins)) return "You're carrying " + Coins.count(p) + " coins, not " + coins + ".";
+        npcba.bank().spent(p.getUniqueId(), coins, "topped up " + (c.worker == null ? c.job.display() : c.worker) + "'s contract");
+        c.paid += coins;
+        c.units += coins * unitsPerCoin(c.job);
+        dirty = true;
+        return null;
+    }
+
+    /** Cancels: the work so far is paid for, the rest refunded. */
+    public void cancel(Contract c, String by) {
+        end(c, "cancelled" + (by == null ? "" : " by " + by));
+    }
+
+    /** Ends a contract: the worker leaves (its things to storage, the rest to the mailbox) and unused coins come back. */
+    public void end(Contract c, String why) {
+        if (!contracts.containsKey(c.id)) return;
+        Employee e = c.employee == null ? null : plugin.manager().byId(c.employee);
+        if (e != null) {
+            c.done = Math.max(c.done, counter(c, e));
+            List<ItemStack> things = plugin.manager().dismiss(e);
+            List<ItemStack> left = toStorage(e, things);
+            if (!left.isEmpty()) {
+                npcba.bank().mail(c.owner, left);
+                npcba.bank().notice(c.owner, "<yellow>" + e.name + " left " + left.size() + " stack" + (left.size() == 1 ? "" : "s")
+                        + " that didn't fit in their storage in your mailbox.</yellow> <gray>/npcba mailbox");
+            }
+        }
+        int refund = (int) Math.round(c.paid - c.charged(this));
+        if (refund > 0) npcba.bank().mint(c.owner, refund, "refund: " + (c.worker == null ? c.job.display() : c.worker) + "'s contract " + why, false);
+        String who = c.worker == null ? "Your " + c.job.display().toLowerCase(Locale.ROOT) + " contract" : c.worker + "'s contract";
+        npcba.bank().notice(c.owner, "<gold>" + who + " ended (" + why + ").</gold> <gray>" + fmt(c.done) + " " + unit(c.job)
+                + (refund > 0 ? "; " + Coins.text(refund) + " came back to you." : "."));
+        contracts.remove(c.id);
+        Member m = member(c.worker);
+        if (m != null && c.id.equals(m.contract)) {
+            m.contract = null;
+            if (e != null) npcba.gossip(plugin.kingdomBridge().kingdomOf(c.owner), m.name + " finished up for " + ownerName(c.owner) + ": "
+                    + fmt(c.done) + " " + unit(c.job) + ".");
+            retrainIfSpare(m, targets());
+            assignNext(m);
+        }
+        dirty = true;
+        plugin.getLogger().info("NPCBA contract " + c.id + " (" + c.job.key() + " for " + ownerName(c.owner) + ") ended: " + why + "; refunded " + refund + ".");
+    }
+
+    private static String ownerName(UUID id) {
+        String n = Bukkit.getOfflinePlayer(id).getName();
+        return n == null ? "someone" : n;
+    }
+
+    /** Puts a leaving worker's things in its storage; returns what didn't fit. */
+    private List<ItemStack> toStorage(Employee e, List<ItemStack> items) {
+        if (items.isEmpty()) return items;
+        List<ItemStack> left = items;
+        try {
+            if (e.storage.kind() == StorageTarget.Kind.VIRTUAL && plugin.vchests().available()) {
+                left = plugin.vchests().deposit(e.owner, e.storage.chestNumber(), left);
+            } else if (e.storage.kind() == StorageTarget.Kind.CHEST) {
+                var w = Bukkit.getWorld(e.storage.world());
+                if (w != null && w.isChunkLoaded(e.storage.pos().x() >> 4, e.storage.pos().z() >> 4)) {
+                    var cont = e.storage.container();
+                    if (cont != null) left = Items.add(cont.getInventory(), left);
+                }
+            }
+        } catch (RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "Couldn't put " + e.name + "'s things in storage", ex);
+        }
+        return left;
+    }
+
+    /** Every 5 seconds: reads each worker's counters and charges, and ends contracts that are done or abandoned. */
+    void tick() {
+        EmployeeManager mgr = plugin.manager();
+        long now = System.currentTimeMillis();
+        int offlineDays = plugin.getConfig().getInt("npcba.end-after-offline-days", 7);
+        for (Contract c : new ArrayList<>(contracts.values())) {
+            OfflinePlayer owner = Bukkit.getOfflinePlayer(c.owner);
+            boolean gone = !owner.isOnline() && owner.getLastSeen() > 0 && now - owner.getLastSeen() > offlineDays * DAY;
+            if (gone) {
+                end(c, "you were away for " + offlineDays + " days");
+                continue;
+            }
+            if (c.state != State.ACTIVE) continue;
+            Employee e = mgr.byId(c.employee);
+            if (e == null) {
+                end(c, "the worker was lost");
+                continue;
+            }
+            if (c.job == JobType.BODYGUARD && !e.paused && !mgr.resting(e) && e.knockedOutUntil == 0) c.dutyTicks += 100;
+            double done = counter(c, e);
+            if (done != c.done) {
+                c.done = done;
+                dirty = true;
+            }
+            if (c.done >= c.units - 1e-9 || c.used(this) >= c.paid - 1e-9) end(c, "the work is done");
+        }
+        if (now - lastBalance > 3600_000) {
+            lastBalance = now;
+            balance();
+        }
+    }
+
+    private long lastBalance;
+
+    // ── trader enchantment orders ─────────────────────────────────────────
+
+    private static final Set<String> PRIZED = Set.of("mending 1", "silk_touch 1", "fortune 3", "looting 3", "unbreaking 3", "efficiency 5");
+
+    /** 1 coin, 3 for the top level, 5 for the prized ones. */
+    public static int tier(Enchantment en, int level) {
+        String key = en.getKey().getKey() + " " + level;
+        if (PRIZED.contains(key)) return 5;
+        return level >= en.getMaxLevel() ? 3 : 1;
+    }
+
+    public static Enchantment enchantment(String key) {
+        if (key == null) return null;
+        NamespacedKey k = NamespacedKey.fromString(key.toLowerCase(Locale.ROOT).trim().replace(' ', '_'));
+        return k == null ? null : Registry.ENCHANTMENT.get(k);
+    }
+
+    /** Orders a book from a trader on contract: it rerolls a fresh librarian until it sells it. Null on success, or why not. */
+    public String order(Player p, Contract c, String enchant, int level) {
+        if (c == null || !c.owner.equals(p.getUniqueId())) return "That isn't your contract.";
+        if (c.job != JobType.TRADER || c.state != State.ACTIVE) return "Only a trader at work can take enchantment orders.";
+        Enchantment en = enchantment(enchant);
+        if (en == null) return "No such enchantment: " + enchant;
+        if (en.isCursed()) return "Curses can't be ordered.";
+        if (level < 1 || level > en.getMaxLevel()) return en.getKey().getKey() + " goes from 1 to " + en.getMaxLevel() + ".";
+        int cost = tier(en, level);
+        double left = c.paid - c.charged(this);
+        if (left < cost) return "That order costs " + Coins.text(cost) + " and the contract has " + fmt(left) + " left: top it up first.";
+        Employee e = plugin.manager().byId(c.employee);
+        if (e == null) return "The trader isn't here.";
+        String want = en.getKey().getKey() + " " + level;
+        for (Employee.Stall st : e.stalls) {
+            if (st.want == null) {
+                st.want = want;
+                c.orders.add(want);
+                plugin.manager().markDirty();
+                dirty = true;
+                return null;
+            }
+        }
+        return e.stalls.isEmpty() ? e.name + " has no stalls yet: set one up in their menu (Trading hall)."
+                : "Every stall of " + e.name + "'s already has an order. Wait for one to come in.";
+    }
+
+    /**
+     * Called by the trader when a rerolled librarian offers what a stall
+     * wants. On contract: it buys the book with the emeralds and book in its
+     * backpack, and the order is charged. True: handled (the stall's order is
+     * done); false: not ready yet (keeps the order, asks the owner once).
+     */
+    public boolean orderFound(Employee e, Employee.Stall st, Villager v) {
+        Contract c = contractOf(e);
+        if (c == null || st.want == null || !c.orders.contains(st.want)) return true;   // not an NPCBA order: as before
+        String[] w = st.want.split(" ");
+        Enchantment en = enchantment(w[0]);
+        int level = w.length > 1 ? Integer.parseInt(w[1]) : 1;
+        if (en == null) return true;
+        List<MerchantRecipe> recipes = new ArrayList<>(v.getRecipes());
+        for (int i = 0; i < recipes.size(); i++) {
+            MerchantRecipe r = recipes.get(i);
+            if (!(r.getResult().getItemMeta() instanceof EnchantmentStorageMeta book) || book.getStoredEnchantLevel(en) < level) continue;
+            if (r.getUses() >= r.getMaxUses()) return false;
+            List<ItemStack> cost = new ArrayList<>();
+            for (ItemStack ing : r.getIngredients()) if (ing != null && !ing.getType().isAir()) cost.add(ing);
+            for (ItemStack ing : cost) {
+                if (Items.count(e.backpack, ing.getType()) < ing.getAmount()) {
+                    if (System.currentTimeMillis() - lastAsked.getOrDefault(e.id, 0L) > 600_000) {
+                        lastAsked.put(e.id, System.currentTimeMillis());
+                        plugin.manager().notifyOwner(e, "<yellow>" + e.name + " found " + st.want + " for you, but needs "
+                                + describe(cost) + " in their backpack to buy it.", true);
+                    }
+                    return false;
+                }
+            }
+            for (ItemStack ing : cost) Items.take(e.backpack, ing.getType(), ing.getAmount());
+            r.setUses(r.getUses() + 1);
+            v.setRecipe(i, r);
+            v.setVillagerExperience(v.getVillagerExperience() + Math.max(1, r.getVillagerExperience()));   // locks the offer in
+            e.worker.stash(List.of(r.getResult().clone()));
+            int charge = (int) Math.min(tier(en, level), Math.max(0, Math.floor(c.paid - c.charged(this))));
+            c.extra += charge;
+            c.orders.remove(st.want);
+            dirty = true;
+            plugin.manager().notifyOwner(e, "<green>" + e.name + " bought you a " + st.want + " book (" + Coins.text(charge)
+                    + " from the contract). It's on its way to their storage.", true);
+            return true;
+        }
+        return false;
+    }
+
+    private final Map<UUID, Long> lastAsked = new java.util.HashMap<>();
+
+    private static String describe(List<ItemStack> items) {
+        List<String> out = new ArrayList<>();
+        for (ItemStack s : items) out.add(s.getAmount() + " " + Items.name(s.getType()));
+        return String.join(" and ", out);
+    }
+
+    // ── text ──────────────────────────────────────────────────────────────
+
+    public static String fmt(double d) {
+        return d == Math.rint(d) ? String.valueOf((long) d) : String.format(Locale.ROOT, "%.1f", d);
+    }
+
+    /** "Fern the lumberjack: 120 of 200 logs cut, 6 of 10 coins used" for chat. */
+    public String describe(Contract c) {
+        String who = c.worker == null ? "A " + c.job.display().toLowerCase(Locale.ROOT) : Describe.esc(c.worker) + " the " + c.job.display().toLowerCase(Locale.ROOT);
+        return switch (c.state) {
+            case QUEUED -> who + ": queued, number " + queuePosition(c) + " (" + Coins.text(c.paid) + " held)";
+            case READY -> who + ": waiting for you to start them (/npcba start " + c.worker + ")";
+            case ACTIVE -> who + ": " + fmt(Math.min(c.done, c.units)) + " of " + fmt(c.units) + " " + unit(c.job) + ", "
+                    + fmt(c.charged(this)) + " of " + c.paid + " coins used";
+        };
+    }
+
+    // ── saving ────────────────────────────────────────────────────────────
+
+    private void load() {
+        if (!file.isFile()) return;
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        ConfigurationSection r = y.getConfigurationSection("roster");
+        if (r != null) {
+            for (String k : r.getKeys(false)) {
+                ConfigurationSection s = r.getConfigurationSection(k);
+                JobType j = s == null ? null : JobType.parse(s.getString("job", ""));
+                if (j == null || !j.isWork()) continue;
+                Member m = new Member(s.getString("name", k), j, Skin.load(s.getConfigurationSection("skin"), random),
+                        Personality.parse(s.getString("personality")));
+                if (m.personality == null) m.personality = Personality.random(random);
+                m.notes.addAll(s.getStringList("notes"));
+                m.contract = s.getString("contract");
+                roster.put(m.name.toLowerCase(Locale.ROOT), m);
+            }
+        }
+        ConfigurationSection cs = y.getConfigurationSection("contracts");
+        if (cs != null) {
+            for (String id : cs.getKeys(false)) {
+                ConfigurationSection s = cs.getConfigurationSection(id);
+                if (s == null) continue;
+                try {
+                    Contract c = new Contract(id, UUID.fromString(s.getString("owner")), JobType.valueOf(s.getString("job")));
+                    c.state = State.valueOf(s.getString("state", "QUEUED"));
+                    c.worker = s.getString("worker");
+                    String emp = s.getString("employee");
+                    c.employee = emp == null ? null : UUID.fromString(emp);
+                    c.paid = s.getInt("paid");
+                    c.units = s.getDouble("units");
+                    c.done = s.getDouble("done");
+                    c.extra = s.getInt("extra");
+                    c.dutyTicks = s.getLong("duty-ticks");
+                    c.label = s.getString("label", "");
+                    c.created = s.getLong("created");
+                    c.started = s.getLong("started");
+                    c.orders.addAll(s.getStringList("orders"));
+                    contracts.put(id, c);
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Skipping a damaged NPCBA contract " + id + ": " + ex);
+                }
+            }
+        }
+        for (String d : y.getStringList("demand")) {
+            String[] p = d.split(":");
+            try {
+                JobType j = JobType.valueOf(p[1]);
+                demand.add(new long[]{Long.parseLong(p[0]), j.ordinal()});
+            } catch (RuntimeException ignored) {
+                // skip
+            }
+        }
+        // A worker whose contract is gone is free again.
+        for (Member m : roster.values()) if (m.contract != null && !contracts.containsKey(m.contract)) m.contract = null;
+    }
+
+    private String snapshot() {
+        YamlConfiguration y = new YamlConfiguration();
+        for (Member m : roster.values()) {
+            String k = "roster." + m.name.toLowerCase(Locale.ROOT);
+            y.set(k + ".name", m.name);
+            y.set(k + ".job", m.job.name());
+            m.skin.save(y.createSection(k + ".skin"));
+            y.set(k + ".personality", m.personality.name());
+            if (!m.notes.isEmpty()) y.set(k + ".notes", m.notes);
+            if (m.contract != null) y.set(k + ".contract", m.contract);
+        }
+        for (Contract c : contracts.values()) {
+            String k = "contracts." + c.id;
+            y.set(k + ".owner", c.owner.toString());
+            y.set(k + ".job", c.job.name());
+            y.set(k + ".state", c.state.name());
+            if (c.worker != null) y.set(k + ".worker", c.worker);
+            if (c.employee != null) y.set(k + ".employee", c.employee.toString());
+            y.set(k + ".paid", c.paid);
+            y.set(k + ".units", c.units);
+            y.set(k + ".done", c.done);
+            if (c.extra > 0) y.set(k + ".extra", c.extra);
+            if (c.dutyTicks > 0) y.set(k + ".duty-ticks", c.dutyTicks);
+            y.set(k + ".label", c.label);
+            y.set(k + ".created", c.created);
+            if (c.started > 0) y.set(k + ".started", c.started);
+            if (!c.orders.isEmpty()) y.set(k + ".orders", c.orders);
+        }
+        List<String> d = new ArrayList<>();
+        for (long[] x : demand) d.add(x[0] + ":" + JobType.values()[(int) x[1]].name());
+        y.set("demand", d);
+        return y.saveToString();
+    }
+
+    void save() {
+        write(snapshot());
+        dirty = false;
+    }
+
+    void saveSoon() {
+        if (!dirty || writing) return;
+        dirty = false;
+        writing = true;
+        String snap = snapshot();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                write(snap);
+            } finally {
+                writing = false;
+            }
+        });
+    }
+
+    void markDirty() {
+        dirty = true;
+    }
+
+    private synchronized void write(String text) {
+        try {
+            file.getParentFile().mkdirs();
+            File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
+            Files.writeString(tmp.toPath(), text, StandardCharsets.UTF_8);
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "Could not save npcba/guild.yml", ex);
+        }
+    }
+}

@@ -20,18 +20,6 @@ public final class Describe {
 
     private Describe() {}
 
-    /** "Fed: about 3 days of food, and about 2 weeks more in the pantry (/chest 12)", or the trouble. */
-    public static String foodLine(ArcEmployees plugin, Employee e) {
-        if (!site.remotearc.employees.Food.enabled(plugin)) return "<gray>Food: <white>not needed (turned off)";
-        double days = site.remotearc.employees.Food.days(plugin, e.food);
-        double stocked = site.remotearc.employees.Food.days(plugin, site.remotearc.employees.Food.inPantry(plugin, e));
-        String where = esc(site.remotearc.employees.Food.pantryName(plugin, e));
-        if (e.food <= 0) return "<red>Food: none left: too hungry to work. <gray>Put food in " + where;
-        String color = stocked < 1 ? "<gold>" : "<white>";
-        return "<gray>Food: <white>" + site.remotearc.employees.Food.daysText(days) + " <gray>eaten-in, " + color
-                + site.remotearc.employees.Food.daysText(stocked) + " <gray>more in " + where;
-    }
-
     /** "Works 6:00 to 18:00, relaxes until 21:00, then sleeps" (or on duty all day). */
     public static String dayLine(ArcEmployees plugin, Employee e) {
         Settings s = plugin.settings();
@@ -55,9 +43,7 @@ public final class Describe {
         if (e.area != null) out.add("<gray>Work area: <white>" + e.area.describe() + (e.area.world().equals("world") ? "" : " (" + esc(e.area.world()) + ")"));
         out.add("<gray>Delivers to: <white>" + esc(e.storage.describe())
                 + (e.overflow.isEmpty() ? "" : " <gray>(+ overflow " + e.overflow.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", ")) + ")"));
-        out.add(foodLine(plugin, e));
         out.add(dayLine(plugin, e));
-        if (e.worksAway) out.add("<yellow>Works while nobody's on the server");
         if (e.worker != null) {
             String detail = e.worker.detail();
             if (detail != null) out.add("<gray>Progress: <white>" + esc(detail));

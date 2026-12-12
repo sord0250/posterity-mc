@@ -109,12 +109,12 @@ public final class Greeter {
                     + " <white>/kingdom core \\<name></white>");
         }
         if (employees > 0) {
-            lines.add("<green>\u2713</green> <gray>You already employ " + employees + " NPC" + (employees == 1 ? "" : "s") + ".");
+            lines.add("<green>\u2713</green> <gray>You already have " + employees + " NPC" + (employees == 1 ? "" : "s") + ".");
         } else {
-            lines.add("<white>2.</white> <gray>" + (kingdom != null ? "Two free NPCs showed up there. " : "Once it's founded, two free NPCs show up there. ")
-                    + "Give them jobs: shift-right-click a villager, or <white>/employees hire \\<job></white>. Later, any grown-up villager"
-                    + " can be turned into one too - it'll ask for the job's tool and some bread. <gold>A kingdom can have "
-                    + plugin.settings().maxPerKingdom + " NPCs at most</gold>, for now.");
+            lines.add("<white>2.</white> <gray>" + (kingdom != null ? "Two settlers moved in as your first citizens. " : "Once it's founded, two settlers move in as its first citizens. ")
+                    + "Invite more: sneak and right-click a villager (16 bread and a bed each, up to "
+                    + (plugin.citizens() == null ? 10 : plugin.citizens().maxPerKingdom()) + "). Workers are hired from the NPCBA with coins:"
+                    + " <white>/npcba</white>. Deposit diamonds for coins with <white>/npcba deposit</white>.");
         }
         lines.add("<white>" + (kingdom != null && employees > 0 ? "Tip" : "3.") + "</white> <gray>Manage it all any time: <white>/employees</white> (your NPCs) and"
                 + " <white>/kingdom</white> (your kingdom) - both open a screen of buttons.");

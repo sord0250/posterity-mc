@@ -70,12 +70,6 @@ public final class EmployeeMenu extends Menu {
 
         jobButtons(b);
 
-        boolean away = e.worksAway;
-        b.add(Dialogs.button(away ? "<yellow>Works while nobody's on" : "<aqua>Rests while nobody's on",
-                away ? "<gray>Keeps working when the server is empty, and is fed every day."
-                        : "<gray>Stops when the last player leaves, and isn't fed for days nobody comes on.",
-                pl -> { run(pl, "away " + ref(pl, e) + " " + (away ? "rest" : "work")); open(pl); }));
-
         int zoneCount = e.zones.size() + e.zonePresets.size();
         boolean guard = e.job == JobType.BODYGUARD;
         b.add(Dialogs.button("<aqua>" + (guard ? "No-fight" : "No-work") + " zones: " + zoneCount,
@@ -97,11 +91,10 @@ public final class EmployeeMenu extends Menu {
         if (e.paused) {
             b.add(Dialogs.button("<green>Resume work", "<gray>Back to work.", pl -> { plugin.manager().setPaused(e, false); open(pl); }));
         } else {
-            b.add(Dialogs.button("<yellow>Pause work", "<gray>Stops work (and eating) until you resume.",
+            b.add(Dialogs.button("<yellow>Pause work", "<gray>Stops work until you resume.",
                     pl -> { plugin.manager().setPaused(e, true); open(pl); }));
         }
 
-        b.add(Dialogs.button("<aqua>Food and pantry", Describe.foodLine(plugin, e), pl -> EmployeeCard.pantry(plugin, pl, e)));
         b.add(Dialogs.button("<aqua>Bring " + e.name + " here", builder ? "<gray>Moves them to you (the build stays put)."
                 : "<gray>Moves them and their work area to you, keeping its shape.", pl ->
                 new ConfirmMenu(plugin, "Bring " + e.name + " here?", "<green>Yes, move " + e.name + (builder ? "" : " and the area"), x -> {
@@ -146,11 +139,17 @@ public final class EmployeeMenu extends Menu {
                 + " showing their live status.", pl -> run(pl, "avatar " + ref(pl, e))));
         if (hasAvatar) b.add(Dialogs.button("<aqua>Remove avatar", null, pl -> run(pl, "avatar " + ref(pl, e) + " remove")));
 
-        b.add(Dialogs.button("<red>Fire " + e.name, "<gray>Their backpack is handed to you. The tools and food\n<gray>they were hired with stay theirs.",
-                pl -> new ConfirmMenu(plugin, "Fire " + e.name + "?", "<red>Yes, fire " + e.name, x -> {
-            plugin.manager().fire(e, x);
-            Msg.send(x, "<gray>You fired " + e.name + ".");
-        }, this::open).open(pl)));
+        if (e.contract != null) {
+            b.add(Dialogs.button("<red>End contract", "<gray>The work so far is paid for; unused coins come back.",
+                    pl -> new ConfirmMenu(plugin, "End " + e.name + "'s contract?", "<red>Yes, end it", x -> run(x, "fire " + ref(x, e) + " confirm"),
+                            this::open).open(pl)));
+        } else {
+            b.add(Dialogs.button("<red>Fire " + e.name, "<gray>Their backpack is handed to you.",
+                    pl -> new ConfirmMenu(plugin, "Fire " + e.name + "?", "<red>Yes, fire " + e.name, x -> {
+                plugin.manager().fire(e, x);
+                Msg.send(x, "<gray>You fired " + e.name + ".");
+            }, this::open).open(pl)));
+        }
 
         Dialogs.Button backBtn = Dialogs.back(pl -> {
             if (back != null) back.open(pl);

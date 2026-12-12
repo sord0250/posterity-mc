@@ -143,6 +143,12 @@ final class RoutesMenu extends Menu {
             button(40, icon(ready ? Material.LIME_CONCRETE : Material.GRAY_CONCRETE, ready ? "<green>Save" : "<gray>Save",
                     List.of(ready ? "<gray>" + Describe.esc(from.describe() + " → " + to.describe()) : "<gray>Pick both ends first.")), (p, c) -> {
                 if (!ready) return;
+                String far = plugin.manager().foreignChest(e, from);
+                if (far == null) far = plugin.manager().foreignChest(e, to);
+                if (far != null) {
+                    site.remotearc.employees.util.Msg.error(p, far);
+                    return;
+                }
                 Employee.Route r = new Employee.Route(from, to, EnumSet.copyOf(RoutesMenu.withDummy(items)), keep, stock);
                 if (index >= 0 && index < e.routes.size()) e.routes.set(index, r);
                 else e.routes.add(r);

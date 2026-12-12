@@ -553,10 +553,7 @@ public final class OutOfBody implements Listener {
         }
         String what = b.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ');
         end(s, null);
-        if (s.goal == Goal.PANTRY) {
-            plugin.manager().setPantry(e, StorageTarget.chest(b));
-            Msg.send(p, "<green>" + e.name + " will take their food from that " + what + ".</green> <gray>Keep some food in it.");
-        } else {
+        {
             plugin.manager().setStorage(e, StorageTarget.chest(b));
             Msg.send(p, "<green>" + e.name + " will carry their work to that " + what + ".");
             if (e.area != null && (!e.area.world().equals(b.getWorld().getName()) || !e.area.expand(12, 8).contains(b.getX(), b.getY(), b.getZ()))) {

@@ -23,33 +23,16 @@ public final class Settings {
      * The area values are what hiring sets up: radius blocks each way, from
      * areaBelow blocks below the hiring spot to areaAbove above it.
      */
-    /** hireItems: the tools of the trade a villager asks for to take the job (the food comes on top, see hireFood). */
-    public record JobSettings(List<org.bukkit.inventory.ItemStack> hireItems, Material tool, double workSpeed, int reserve,
+    public record JobSettings(Material tool, double workSpeed, int reserve,
                               int areaRadius, int areaBelow, int areaAbove, int maxAreaSize, int maxAreaHeight) {}
 
     public final String currency;
-    public final int maxPerPlayer;
-    public final int maxPerKingdom;
     public final boolean keepLoaded;
     public final int maxAreaSize;
     public final int defaultRadius;
     public final boolean mailWhenOffline;
     public final boolean restWhenEmpty;
 
-    // Food (see Food): employees eat from a pantry instead of being paid.
-    /** Food points (an item's nutrition plus saturation: bread is 11) eaten per Minecraft day. */
-    public final double foodPerDay;
-    /** Never eaten, even when it's all there is (rotten flesh, golden apples...). */
-    public final Set<Material> foodNever;
-    /** When its own store drops under this many days, it takes more from the pantry, up to foodTopUpDays. */
-    public final double foodLowDays;
-    public final double foodTopUpDays;
-
-    // Hiring cost: tools of the trade (per job) plus food.
-    public final Material hireFood;
-    public final int hireFoodAmount;
-    public final int hireFoodPerEmployee;
-    public final int hireFoodMax;
     /** Days a villager stays reserved for someone before going back to village life; 0 = for ever. */
     public final double reserveDays;
     /** How many villagers one player may have reserved at once. */
@@ -156,22 +139,11 @@ public final class Settings {
 
     public Settings(FileConfiguration c, Logger log) {
         currency = c.getString("currency-symbol", "$");
-        maxPerPlayer = Math.max(0, c.getInt("max-employees-per-player", 2));
-        maxPerKingdom = Math.max(0, c.getInt("max-employees-per-kingdom", 6));
         keepLoaded = c.getBoolean("keep-work-sites-loaded", true);
         maxAreaSize = clamp(c.getInt("max-area-size", 48), 3, 128);
         defaultRadius = clamp(c.getInt("default-area-radius", 8), 1, maxAreaSize / 2);
         mailWhenOffline = c.getBoolean("mail-when-offline", c.getBoolean("payroll.mail-when-offline", true));
         restWhenEmpty = c.getBoolean("rest-when-server-empty", c.getBoolean("payroll.rest-when-server-empty", true));
-        foodPerDay = Math.max(0, c.getDouble("food.points-per-day", 11));
-        foodNever = MaterialList.parse(c.getStringList("food.never-eat"), log, "food.never-eat");
-        foodLowDays = Math.max(0.1, c.getDouble("food.top-up-below-days", 1));
-        foodTopUpDays = Math.max(foodLowDays, c.getDouble("food.top-up-to-days", 3));
-        Material hf = Material.matchMaterial(c.getString("hiring.food", "BREAD"));
-        hireFood = hf != null && hf.isItem() ? hf : Material.BREAD;
-        hireFoodAmount = clamp(c.getInt("hiring.food-amount", 16), 0, 64 * 9);
-        hireFoodPerEmployee = clamp(c.getInt("hiring.food-extra-per-employee", 2), 0, 64);
-        hireFoodMax = clamp(c.getInt("hiring.food-max", 64), hireFoodAmount, 64 * 9);
         reserveDays = Math.max(0, c.getDouble("hiring.reserve-days", 7));
         maxReserved = clamp(c.getInt("hiring.max-reserved", 3), 0, 50);
         scheduleEnabled = c.getBoolean("schedule.enabled", true);
@@ -208,15 +180,7 @@ public final class Settings {
             }
             int[] area = defaultArea(t);   // radius, below, above, max size, max height
             int maxSize = clamp(s.getInt("max-area-size", area[3]), 3, 256);
-            List<org.bukkit.inventory.ItemStack> hireItems = new java.util.ArrayList<>();
-            List<String> asked = s.isList("hire-items") ? s.getStringList("hire-items") : List.of(t.defaultTool().name());
-            for (String entry : asked) {
-                org.bukkit.inventory.ItemStack it = itemStack(entry);
-                if (it == null) log.warning("jobs." + t.key() + ".hire-items: can't read \"" + entry + "\" (write e.g. IRON_HOE or BREAD 16)");
-                else hireItems.add(it);
-            }
             jobs.put(t, new JobSettings(
-                    List.copyOf(hireItems),
                     tool,
                     Math.max(0.05, Math.min(20, s.getDouble("work-speed", 1.0))),
                     clamp(s.getInt("reserve", defaultReserve(t)), 0, 2304),
@@ -354,6 +318,7 @@ public final class Settings {
             case BODYGUARD -> new int[]{16, 8, 8, 96, 64};
             case TRADER -> new int[]{8, 3, 6, 64, 32};
             case COURIER -> new int[]{3, 3, 5, 32, 16};
+            case CITIZEN -> new int[]{8, 3, 5, 32, 16};
         };
     }
 

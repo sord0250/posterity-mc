@@ -62,7 +62,10 @@ final class PickupTask extends WalkThenAct {
     }
 
     private static boolean collectible(Item it) {
-        return it.isValid() && it.isOnGround() && it.getThrower() == null && it.getOwner() == null;
+        if (!it.isValid() || !it.isOnGround() || it.getThrower() != null || it.getOwner() != null) return false;
+        // Never coins, nor what the bank mints them from: those are for players to pick up.
+        ItemStack s = it.getItemStack();
+        return !site.remotearc.employees.npcba.Coins.is(s) && !site.remotearc.employees.npcba.Bank.VALUES.containsKey(s.getType());
     }
 
     @Override

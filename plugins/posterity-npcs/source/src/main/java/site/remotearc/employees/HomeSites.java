@@ -268,17 +268,16 @@ public final class HomeSites {
         plugin.manager().giveHouse(e, new House(o.world, e.siteBed, null, System.currentTimeMillis()));
         Player owner = Bukkit.getPlayer(e.owner);
         if (owner != null) {
-            Msg.send(owner, "<green>" + e.name + " has moved into their new home!</green> <gray>They're happy again and back to full speed.");
+            Msg.send(owner, "<green>" + e.name + " has moved into their new home!</green> <gray>Sleep well.");
         }
     }
 
     /** One line about the home for menus. */
     public static String describe(ArcEmployees plugin, Employee e) {
         if (e.house != null) return "<gray>Home: <white>" + e.house.describe();
-        String slow = "<dark_gray>(unhappy: works at " + Math.round(plugin.settings().homelessWorkSpeed * 100) + "% speed)";
         if (e.homeSite != null) {
-            return "<gray>Home: <yellow>being built" + (e.siteProgress >= 0 ? " (" + e.siteProgress + "%)" : "") + "</yellow> " + slow;
+            return "<gray>Home: <yellow>being built" + (e.siteProgress >= 0 ? " (" + e.siteProgress + "%)" : "") + "</yellow>";
         }
-        return "<gray>Home: <gold>none</gold> " + slow;
+        return "<gray>Home: <gold>none</gold>";
     }
 }

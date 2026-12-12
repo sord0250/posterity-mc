@@ -162,6 +162,7 @@ public final class WebServer {
                             + "; HttpOnly; SameSite=Lax" + (https ? "; Secure" : ""));
                     String to = got[1];
                     x.getResponseHeaders().add("Location", to != null && to.startsWith("planner:") ? publicUrl + "arc/editor#" + to.substring(8)
+                            : "npcba".equals(to) ? publicUrl + "arc/npcba"
                             : publicUrl + (to != null ? "#" + to : ""));
                     send(x, 302, "text/plain", new byte[0]);
                     return;
@@ -169,6 +170,22 @@ public final class WebServer {
                 case "/signin", "/" -> {
                     html(x, 200, page("Sign in from the game", "Type <b>/map</b> in Minecraft and click the link it gives you. "
                             + "It signs this browser in for 30 days, so you see the map and can plan builds for your builders. <b>/map logout</b> signs you out everywhere."));
+                    return;
+                }
+                case "/npcba", "/npcba/" -> {
+                    if (who(x) == null) {
+                        html(x, 200, page("Sign in from the game", "Type <b>/npcba</b> in Minecraft and click the link it gives you."
+                                + " It signs this browser in for 30 days."));
+                        return;
+                    }
+                    send(x, 200, "text/html; charset=utf-8", resource("web/npcba.html"));
+                    return;
+                }
+                case "/npcba/pack.zip" -> {
+                    // The coin pack: the game downloads it without a cookie, so it's public (it holds nothing secret).
+                    byte[] zip = plugin.npcba() == null ? null : plugin.npcba().packBytes();
+                    if (zip == null) send(x, 404, "text/plain", "Not found".getBytes(StandardCharsets.UTF_8));
+                    else send(x, 200, "application/zip", zip);
                     return;
                 }
                 case "/editor" -> {
@@ -192,12 +209,33 @@ public final class WebServer {
             }
             UUID me = who(x);
             if (me == null) {
-                json(x, 401, error("Signed out. Type /map in the game for a sign-in link."));
+                json(x, 401, error("Signed out. Type /npcba (or /map) in the game for a sign-in link."));
                 return;
             }
             boolean post = "POST".equals(x.getRequestMethod());
             if (post && !"1".equals(x.getRequestHeaders().getFirst("X-Arc-Map"))) {
                 json(x, 403, error("Missing X-Arc-Map header"));
+                return;
+            }
+            if (path.startsWith("/api/npcba/")) {
+                if (plugin.npcba() == null) {
+                    json(x, 404, error("The NPCBA is off"));
+                    return;
+                }
+                String call = path.substring("/api/npcba/".length());
+                JsonObject in = post ? body(x) : null;
+                JsonElement out;
+                try {
+                    out = sync(() -> plugin.npcba().web().handle(me, call, post, q, in));
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    if (ex.getCause() instanceof site.remotearc.employees.npcba.NpcbaWeb.Refused r) {
+                        json(x, 400, error(r.getMessage()));
+                        return;
+                    }
+                    throw ex;
+                }
+                if (out == null) json(x, 404, error("No such call"));
+                else json(x, 200, out);
                 return;
             }
             JsonElement out = switch (path) {

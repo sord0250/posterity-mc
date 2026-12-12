@@ -95,9 +95,14 @@ final class Ground {
     }
 
     /** Never broken by employees: unbreakable blocks, anything that holds items, spawners. */
+    /** Blocks that drop what the NPCBA mints coins from: no worker ever mines them (miners pass them by, quarries leave them standing). */
+    static final java.util.Set<Material> BANK_ORES = java.util.EnumSet.of(Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE,
+            Material.ANCIENT_DEBRIS, Material.DIAMOND_BLOCK, Material.NETHERITE_BLOCK);
+
     static boolean protectedBlock(Block b) {
         Material m = b.getType();
         if (m.getHardness() < 0 || m == Material.SPAWNER || m == Material.TRIAL_SPAWNER || m == Material.VAULT) return true;
+        if (BANK_ORES.contains(m)) return true;   // what the NPCBA mints coins from stays for players to find
         return b.getState(false) instanceof Container;
     }
 }

@@ -30,14 +30,14 @@ The server is **Minecraft 26.3**. Joining needs exactly 26.3.
   But 26.4 is close (its release candidate is out), and once it's released *Latest release* moves
   to it and you won't be able to join. So make a fixed one: **Installations > New installation >
   Version: release 26.3**, and play with that.
-- **With voice chat (needed for section 8):** use **Fabric**.
+- **With voice chat (needed for section 9):** use **Fabric**.
   1. Run the [Fabric installer](https://fabricmc.net/use/installer/) and choose Minecraft **26.3**.
   2. Download **Simple Voice Chat for Fabric 26.3** from
      [Modrinth](https://modrinth.com/plugin/simple-voice-chat/versions?l=fabric&g=26.3).
      Fabric API isn't required for it.
   3. Put the `.jar` in your `.minecraft/mods` folder and start the *fabric-loader-26.3* installation.
 
-  You can test everything except voice chat on plain Minecraft, and then switch to Fabric for section 8.
+  You can test everything except voice chat on plain Minecraft, and then switch to Fabric for section 9.
 
 **Join:** Multiplayer > Direct Connection > `localhost`.
 
@@ -45,10 +45,10 @@ The server is **Minecraft 26.3**. Joining needs exactly 26.3.
 
 ## 1. Ops, and why it matters
 
-**Ops ignore the NPC limits and hire for free.** So:
+**Ops can hand out coins and skip the deposit's survival-only rule.** So:
 
 - [ ] In the server console: `op <your name>`. Use this for admin commands.
-- [ ] For everything about **hiring costs and limits** (section 3), run `deop <your name>` first.
+- [ ] Deposits only work in **survival** (`/gamemode survival`); everything else works in creative.
 
 Handy console commands (no `/` there):
 
@@ -61,16 +61,17 @@ gamerule doDaylightCycle false
 The last one freezes the time. NPCs only work from 6:00 to 18:00 on the game clock and sleep at
 night, so freezing it at day keeps them working while you test.
 
-The test server lets you hire villagers from **spawn eggs**, which the real server doesn't. Get
-*Villager Spawn Egg* from the creative inventory. Spawn adults and wait until they're grown.
+The test server lets you invite villagers from **spawn eggs** as citizens, which the real server
+doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and wait until they're grown.
 
 ---
 
 ## 2. Kingdoms
 
-- [ ] `/kingdom claim Testland`: the block you stand on becomes the **Core**, and **2 settler villagers**
-      appear next to you.
-- [ ] `/kingdom info`: shows owner, rulers and Core location.
+- [ ] `/kingdom claim Testland`: the block you stand on becomes the **Core**, and **2 citizens** (settlers)
+      move in next to you.
+- [ ] `/kingdom info`: shows owner, rulers, Core location, **Citizens 2/10** and an **NPCBA** button.
+- [ ] `/kingdom money` is gone (unknown subcommand).
 - [ ] `/kingdom list` (or **All kingdoms** in `/kingdom`): every kingdom nearest first; click one for its rulers,
       Core, distance and direction, and **Guide me there**.
 - [ ] A second Core within 300 blocks of another kingdom's is refused (admins/ops are exempt, so test it
@@ -84,54 +85,68 @@ The test server lets you hire villagers from **spawn eggs**, which the real serv
 
 ---
 
-## 3. Hiring (do this while NOT op)
+## 3. Citizens
 
-- [ ] **Settlers are free:** shift-right-click one of the 2 settlers and pick a job. It turns into a
-      player-shaped NPC with a skin, a name, a job label and a status line.
-- [ ] Hire the second settler too.
-- [ ] **A 3rd hire is refused** (2 per player). Spawn a villager, shift-right-click it, pick a job: it says
-      you can employ at most 2.
-- [ ] **Cost:** fire one (`/emp fire <name>`) and hire a spawned villager instead. It asks
-      for the job's tools and **16+ bread** and shows ✓/✗ next to each. Hand them over and it's hired.
-- [ ] **Reserve:** on the offer window, click **Reserve for me**. The villager walks to a bed and waits
-      for you. Nobody else can hire it.
-- [ ] **6 per kingdom:** on the real server that's 3 players at 2 each. Alone, fake it by raising
-      your own limit for a moment: `op` yourself, `/emp config max-employees-per-player 10`, `deop`
-      yourself, and hire until the kingdom has 6. The 7th is refused with "already has 6 NPCs".
-      Then `op` yourself and **set it back**: `/emp config max-employees-per-player 2`.
-
-What each job asks for (plus bread):
-
-| Job | Tools | Job | Tools |
-|---|---|---|---|
-| Lumberjack | iron axe | Builder | iron pickaxe + iron shovel |
-| Farmer | iron hoe | Smelter | furnace |
-| Miner | iron pickaxe | Rancher | 2 leads + shears |
-| Quarry miner | iron pickaxe + iron shovel | Guard | iron sword + shield |
-| Villager trader | book and quill | Courier | bundle |
-
-To try all 10 jobs quickly, **op yourself** (ops hire for free with no limit). Section 5 goes job by job.
+- [ ] **Talk:** right-click a settler. A window titled *Name · Trait* shows one line of its lore and one
+      line of gossip, with **[More news]** (another line) and **[Bye]**. You rule the kingdom, so there's
+      also **[Manage]**: Rename, Change skin, Move to another bed, Ask to leave, Back.
+- [ ] **Bed:** build a bed with a roof over it near the Core. Manage → **Move to another bed**, click the
+      bed. At night (`time set 18000`) the citizen walks there and sleeps.
+- [ ] **Invite:** spawn a villager, hold **16 bread**, and shift-right-click it. A window asks you to
+      invite it; pick a free roofed bed within 128 blocks of the Core. The bread is taken and the
+      villager becomes a citizen (same spot, a skin, its old profession in its lore).
+      Without the bread or a free bed it says what's missing.
+- [ ] **Cap:** the kingdom holds 10 citizens. (`/emp config citizens.max-per-kingdom 3` to check the
+      refusal quickly, then set it back to 10.)
+- [ ] **Gossip:** die (`/kill`) or have someone log off, then talk to a citizen: the news mentions it.
+- [ ] **Ask to leave:** Manage → Ask to leave → confirm. It turns back into a villager.
+- [ ] **Asleep when far away:** fly 100+ blocks away; citizens stop moving until you come back within 64.
 
 ---
 
-## 4. Every NPC: the basics
+## 4. The NPCBA
 
-Pick any NPC and check the things all of them share:
+- [ ] **Starter coins:** on your first join you got **10 NPCBA Coins** (gold nether stars, if you
+      accepted the resource pack; plain nether stars named *NPCBA Coin* if you didn't). `/npcba` shows
+      your coins, contracts, mailbox and a link to the website.
+- [ ] **The resource pack:** on join you're offered it (you can say no). With it, a coin is gold and a
+      normal nether star still looks normal.
+- [ ] **Stacks to 64**, and a coin can't be used in a crafting table, anvil, smithing table or
+      grindstone, sold to a villager, or picked up by a zombie (drop one near a zombie).
+- [ ] **Deposit** (in survival): `/npcba deposit`, put diamonds in. The middle shows what they're worth;
+      **Confirm** gives coins, **Cancel** (or closing) gives the diamonds back. A renamed diamond is
+      refused. Try putting in more than 100 diamonds' worth: refused (weekly limit).
+- [ ] **Admin:** `/npcba admin give <you> 50`, `/npcba admin take <you> 5`, `/npcba admin info` (coins
+      minted vs spent).
+- [ ] **Roster:** `/npcba roster`: 10 named workers, at least one per job.
+- [ ] **Hire:** `/npcba hire lumberjack small` (10 coins). You get **[Start here]** in chat: stand by
+      some trees and click it. The worker walks over, labelled **[NPCBA] Name · Lumberjack**.
+- [ ] **The website:** click the link in `/npcba`. Tabs: **Hire** (job cards with Small / Medium / Large
+      and an **Exact amount** box that shows what you'd get), **My contracts**, **Roster**, **Me**. Hire
+      a farmer from there and check your coins went down in game.
+- [ ] **2 contracts max:** a third hire is refused.
+- [ ] **Queue:** the roster has one courier to begin with. Hire a courier, then hire another (cancel
+      something first, or use a second account): the second is told its place in the queue, and gets
+      **[Start here]** when the first contract ends.
+- [ ] **Billing:** `/npcba contracts` shows coins used going up as it works (every 5 s).
+- [ ] **Cancel:** `/npcba cancel <worker>` (or End contract on its card): it leaves, its backpack goes to
+      your storage chest, and unused coins come back to `/npcba mailbox`.
+- [ ] **Top up:** `/npcba topup <worker> 5` adds 5 coins to a running contract.
+- [ ] **Enchantment order:** hire a trader with a librarian nearby and emeralds and a book in its
+      backpack. `/npcba enchant <trader> unbreaking 3`: it rerolls the librarian until it sells
+      Unbreaking III, buys it, and charges 3 coins (nothing if it never turns up). Curses are refused.
+- [ ] **Other kingdoms:** a worker started within 150 blocks of *another* kingdom's Core is refused.
+- [ ] **Bank ores are off limits:** a miner skips diamond ore and ancient debris.
+
+## 5. Every NPC: the basics
+
+Pick any NPCBA worker and check the things all of them share:
 
 - [ ] **Menu:** right-click it. `/emp` lists all of yours; `/emp info <name>` shows details.
 - [ ] **Where its work goes:** by default it keeps everything in its **backpack**. Put a chest
       down, look at it, and run `/emp storage <name> chest`. It walks its harvest to that chest.
-- [ ] **Food:** look at a chest with bread in it and run `/emp pantry <name> chest`. `/emp pantry <name>`
-      shows how many days of food it has. Empty the pantry and its backpack food: it stops and shows
-      **⚠ Too hungry to work**. Put bread back and it carries on.
-- [ ] **Home:** `/emp house <name>`. Pick *Tiny Cabin*; ghost blocks appear where you stand (Turn 90°,
-      Move here, **Build it here**). Then either build over the ghosts yourself, or
-      `/emp house <name> self on` (put the materials in its supply chest) to have it build its own house
-      on breaks. At 90% done, with the bed in under a roof, it moves in and the "unhappy: no home" goes away.
-      Or the quick way: place a bed under a roof (no door needed), look at the bed, `/emp house <name>`.
-- [ ] **Homeless = slower:** before it has a home, its label says *unhappy: no home*.
-- [ ] **Working day:** `time set 13000` (evening): it relaxes. `time set 18000` (night): it walks to its
-      bed and sleeps. `time set 1000`: back to work.
+- [ ] **Working day:** `time set 13000` (evening): it relaxes, or walks to a hangout spot within 150
+      blocks. `time set 18000` (night): it lays down a hay bedroll where it works and sleeps on it. `time set 1000`: back to work.
 - [ ] **Personality:** its trait is in its menu (e.g. *Loves to swim*). Every ~8 minutes it drops work for a
       minute or two to do its thing.
 - [ ] **Work area:** `/emp area <name> show` outlines it in particles. Change it with the WorldEdit wand:
@@ -140,21 +155,22 @@ Pick any NPC and check the things all of them share:
 - [ ] **Pause / resume / move / rename / skin:** `/emp pause <name>`, `/emp resume <name>`,
       `/emp move <name>` (it and its work area move to where you stand), `/emp rename <name> Bob`,
       `/emp skin <name> <any player name>`.
-- [ ] **Rests when nobody's online:** log off and back on: while you were away it showed *Resting* and ate
-      nothing. `/emp away <name> work` keeps it working while you're gone (and eating).
-- [ ] **Fire:** `/emp fire <name>`: it turns back into a villager where it stands.
-- [ ] **Hangout spots:** `/emp hangouts add plaza` and follow the prompts to pick the area: NPCs with nothing to do go there.
+- [ ] **Rests when nobody's online:** log off and back on: while you were away it showed *Resting*.
+- [ ] **End contract:** `/emp fire <name>` ends a worker's contract (refund to the mailbox).
+- [ ] **Hangout spots:** `/emp hangouts add plaza` and follow the prompts to pick the area: citizens and
+      off-duty workers go there in the evening.
 
 ---
 
-## 5. The 10 jobs
+## 6. The 10 jobs
 
-Op yourself to hire them all for free, or test two at a time while not op. For each one: hire it in
-the right spot, give it a storage chest (`/emp storage <name> chest`), and a pantry with bread.
+Hire two at a time (`/npcba hire <job> small`, then **[Start here]** in the right spot), and give
+each a storage chest (`/emp storage <name> chest`). `/npcba admin give <you> 200` for enough coins;
+cancel a contract to free a slot for the next job.
 
 ### Lumberjack
-- **Set up:** a grove of grown trees (bone meal saplings), on grass. Hire it in the middle. Its area
-  is 8 blocks around where it was hired.
+- **Set up:** a grove of grown trees (bone meal saplings), on grass. Start it in the middle. Its area
+  is 8 blocks around where it started.
 - **See:** it fells each tree log by log, clears that tree's leaves, replants the sapling, and brings
   logs, saplings, apples and sticks to its chest. With open grass and spare saplings it plants new rows.
 - [ ] Trees felled and replanted  - [ ] Logs delivered  - [ ] A log *house* nearby isn't touched
@@ -166,15 +182,15 @@ the right spot, give it a storage chest (`/emp storage <name> chest`), and a pan
 - [ ] Ripe crops harvested and replanted  - [ ] Unripe left alone  - [ ] Harvest delivered
 
 ### Miner
-- **Set up:** hire it near a cave or ravine with visible ores. Its area is 49 × 49 around where it
-  was hired, from bedrock up.
+- **Set up:** start it near a cave or ravine with visible ores. Its area is 49 × 49 around where it
+  started, from bedrock up.
 - **See:** "Surveying the area for ores…", then it walks or tunnels to ores and mines whole veins. It
   pillars and bridges with stone and leaves ores touching lava alone.
 - [ ] Ores mined and delivered  - [ ] `/emp filter <name> add diamond_ore` changes what it looks for
 - [ ] `/emp roam <name> on`: once its area is mined out, it moves on (`/emp roam <name> back` calls it back)
 
 ### Quarry miner
-- **Set up:** flat ground away from your builds. Its area is a 9 × 9 square around where it was hired.
+- **Set up:** flat ground away from your builds. Its area is a 9 × 9 square around where it started.
 - **See:** it digs the square down layer by layer and leaves a spiral staircase along the wall. It plugs
   water and lava with stone.
 - [ ] Digging layer by layer  - [ ] `/emp filter <name> add cobblestone`: it throws cobblestone away instead of keeping it
@@ -203,14 +219,14 @@ the right spot, give it a storage chest (`/emp storage <name> chest`), and a pan
       same, and the clock is ticking.
 
 ### Smelter / cook
-- **Set up:** 2–3 furnaces (and/or a smoker and blast furnace) within 4 blocks of where it's hired,
+- **Set up:** 2–3 furnaces (and/or a smoker and blast furnace) within 4 blocks of where it starts,
   and a supply chest with raw iron, raw beef and coal.
 - **See:** it loads ores into the blast furnace and meat into the smoker, adds just enough coal, takes the
   results out and delivers them.
 - [ ] Furnaces loaded and emptied  - [ ] Results in its chest  - [ ] `/emp filter <name> add …` changes what it smelts
 
 ### Rancher
-- **Set up:** a fenced pen with a gate and a few cows, sheep and chickens. Hire it inside. Give it a supply
+- **Set up:** a fenced pen with a gate and a few cows, sheep and chickens. Start it inside. Give it a supply
   chest with wheat and seeds, plus some empty buckets.
 - **See:** it breeds each kind up to the herd size, culls the oldest above it, shears sheep, milks cows into
   buckets, and collects eggs, wool and meat. It opens and closes the gate behind itself.
@@ -247,7 +263,7 @@ One job with two modes: **follows you** (bodyguard) or **stays at its post** (gu
 
 ---
 
-## 6. More NPC features
+## 7. More NPC features
 
 - [ ] `/emp report`: what your NPCs did while you were away (also shown when you log back in after 30+ min).
 - [ ] `/emp board status`: a live status board in the world. `/emp board remove` takes it down.
@@ -258,20 +274,20 @@ One job with two modes: **follows you** (bodyguard) or **stays at its post** (gu
 
 ---
 
-## 7. WorldEdit
+## 8. WorldEdit
 
 - [ ] `//wand` then select two corners, `//set stone`, `//undo`: WorldEdit itself works.
 
 ---
 
-## 8. Voice chat (Fabric + the mod, see section 0)
+## 9. Voice chat (Fabric + the mod, see section 0)
 
 - [ ] Join, press **V**: the voice chat menu opens and shows it's connected.
 - [ ] With a second player: you hear each other, louder when close and fading with distance.
 
 ---
 
-## 9. Performance
+## 10. Performance
 
 Do this with all your NPCs working at once:
 
@@ -283,11 +299,11 @@ Do this with all your NPCs working at once:
 
 ---
 
-## 10. Saving and restarting
+## 11. Saving and restarting
 
 - [ ] Type `stop` in the server console. It saves and closes.
-- [ ] Start it again and join: your **kingdom**, every **NPC** (job, home, area, storage, routes) and the
-      world are all still there. (This checks the kingdom-saving fix.)
+- [ ] Start it again and join: your **kingdom**, its **citizens** (beds, lore), your **coins**,
+      **contracts** and **mailbox**, every worker (area, storage, routes) and the world are all still there. (This checks the kingdom-saving fix.)
 - [ ] Finally: `/kingdom delete Testland`.
 
 ---
