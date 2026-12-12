@@ -5,209 +5,457 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NPCBA · NPC Banking Association</title>
 <style>
-  :root { --bg:#15191c; --card:#1d2226; --card2:#232a2f; --line:#2c3338; --text:#e7ebe8; --dim:#9aa5a0; --ok:#2fbf71; --bad:#e5534b; --gold:#f2c14e; --accent:#3ea6ff; }
+  :root {
+    --bg:#0d1117; --bg2:#121a24; --card:#161f2b; --card2:#1c2735; --line:#263345; --text:#eef2f6; --dim:#93a1b3;
+    --ok:#34d27b; --bad:#ff6b5e; --warn:#ffb347; --gold:#ffc83d; --gold2:#ff9f1a; --gold-dark:#8a5a00; --accent:#5ab4ff;
+    --radius:14px;
+  }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
-  header { background:var(--card); border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
-  header h1 { font-size:20px; margin:0; } header h1 span { color:var(--gold); }
-  .purse { display:flex; gap:16px; flex-wrap:wrap; color:var(--dim); font-size:14px; } .purse b { color:var(--gold); font-size:16px; }
-  nav { display:flex; gap:4px; padding:8px 16px; border-bottom:1px solid var(--line); overflow-x:auto; }
-  nav button { background:none; border:0; color:var(--dim); font:inherit; padding:8px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; }
-  nav button.on { background:var(--card2); color:var(--text); font-weight:600; }
-  main { max-width:960px; margin:0 auto; padding:16px; }
-  .msg { padding:10px 14px; border-radius:8px; margin-bottom:12px; display:none; }
-  .msg.bad { display:block; background:#3a1d1c; border:1px solid var(--bad); }
-  .msg.ok { display:block; background:#173322; border:1px solid var(--ok); }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; }
-  .job { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; cursor:pointer; }
-  .job.on { border-color:var(--gold); background:var(--card2); }
-  .job h3 { margin:0 0 2px; font-size:16px; } .job .small { color:var(--dim); font-size:13px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; margin-top:16px; }
-  .card { background:var(--card); border:2px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:6px; }
-  .card.exact { border-color:var(--accent); }
-  .card h4 { margin:0; font-size:17px; } .card .coins { font-size:22px; color:var(--gold); font-weight:700; }
-  .card .units { color:var(--dim); font-size:14px; }
-  .card input { width:100%; padding:8px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
-  button.go { margin-top:auto; background:var(--ok); color:#06160d; border:0; border-radius:8px; padding:9px; font:inherit; font-weight:700; cursor:pointer; }
-  button.go:disabled { background:var(--line); color:var(--dim); cursor:default; }
-  button.alt { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
-  button.danger { background:none; color:var(--bad); border:1px solid var(--bad); border-radius:8px; padding:7px 12px; font:inherit; cursor:pointer; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
-  .panel h3 { margin:0 0 4px; }
-  .bar { height:10px; background:var(--bg); border-radius:6px; overflow:hidden; margin:8px 0; } .bar i { display:block; height:100%; background:var(--gold); }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
-  .row input, .row select { padding:7px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  html { background:var(--bg); }
+  body {
+    margin:0; min-height:100vh; color:var(--text);
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:
+      radial-gradient(1100px 500px at 50% -180px, rgba(255,200,61,.16), transparent 70%),
+      radial-gradient(800px 400px at 100% 10%, rgba(90,180,255,.08), transparent 70%),
+      linear-gradient(180deg, var(--bg2), var(--bg) 420px);
+  }
+  body::before { /* a faint block grid */
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+    background-image:linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:32px 32px; mask-image:linear-gradient(180deg, #000, transparent 600px);
+  }
+
+  /* ── header ── */
+  header { position:relative; max-width:1080px; margin:0 auto; padding:28px 20px 18px; display:flex; gap:22px; align-items:center; flex-wrap:wrap; }
+  .coin { width:72px; height:72px; flex:none; perspective:400px; }
+  .coin i {
+    display:grid; place-items:center; width:100%; height:100%; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fff2b8, var(--gold) 38%, var(--gold2) 70%, var(--gold-dark));
+    box-shadow:inset 0 0 0 4px rgba(255,255,255,.25), inset 0 -6px 12px rgba(120,60,0,.55), 0 0 32px rgba(255,200,61,.45);
+    color:#7a4a00; font:900 30px/1 Georgia,serif; text-shadow:0 1px 0 rgba(255,255,255,.5);
+    animation:spin 6s ease-in-out infinite;
+  }
+  @keyframes spin { 0%,70% { transform:rotateY(0) } 85% { transform:rotateY(180deg) } 100% { transform:rotateY(360deg) } }
+  .brand h1 {
+    margin:0; font:900 clamp(30px,5vw,44px)/1 Georgia,"Times New Roman",serif; letter-spacing:.04em;
+    background:linear-gradient(180deg,#fff6cf,var(--gold) 45%,var(--gold2)); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 0 rgba(0,0,0,.5));
+  }
+  .brand p { margin:4px 0 0; color:var(--dim); letter-spacing:.02em; }
+  .purse { margin-left:auto; display:flex; gap:10px; flex-wrap:wrap; }
+  .stat { background:rgba(22,31,43,.85); border:1px solid var(--line); border-radius:12px; padding:8px 14px; min-width:110px; backdrop-filter:blur(6px); }
+  .stat small { display:block; color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+  .stat b { font-size:22px; }
+  .stat.gold { border-color:rgba(255,200,61,.5); box-shadow:0 0 0 1px rgba(255,200,61,.15), 0 6px 24px rgba(255,200,61,.12); }
+  .stat.gold b { color:var(--gold); }
+  .stat.wide { max-width:260px; color:var(--dim); font-size:13px; }
+
+  /* ── tabs ── */
+  nav { position:sticky; top:0; z-index:5; background:rgba(13,17,23,.82); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  nav div { max-width:1080px; margin:0 auto; padding:8px 20px; display:flex; gap:6px; overflow-x:auto; }
+  nav button { background:none; border:0; color:var(--dim); font:inherit; font-weight:600; padding:8px 16px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:.15s; }
+  nav button:hover { color:var(--text); background:var(--card); }
+  nav button.on { color:#1a1200; background:linear-gradient(180deg,#ffe07a,var(--gold)); box-shadow:0 4px 14px rgba(255,200,61,.3); }
+  nav .count { display:inline-block; min-width:20px; margin-left:6px; padding:0 6px; border-radius:999px; background:rgba(0,0,0,.25); font-size:12px; }
+
+  main { position:relative; max-width:1080px; margin:0 auto; padding:22px 20px 60px; }
+  h2 { font:800 22px/1.2 Georgia,serif; margin:28px 0 6px; }
+  .lead { color:var(--dim); margin:0 0 16px; }
   .dim { color:var(--dim); font-size:14px; }
-  table { width:100%; border-collapse:collapse; } td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:14px; } th { color:var(--dim); font-weight:500; }
+
+  /* ── job picker ── */
+  .jobs { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; }
+  .job {
+    --c:var(--gold); position:relative; background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line);
+    border-radius:var(--radius); padding:14px; cursor:pointer; text-align:left; color:inherit; font:inherit;
+    transition:transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .job:hover { transform:translateY(-3px); border-color:color-mix(in srgb, var(--c) 60%, var(--line)); box-shadow:0 10px 28px rgba(0,0,0,.35); }
+  .job.on { border-color:var(--c); box-shadow:0 0 0 2px var(--c), 0 12px 32px color-mix(in srgb, var(--c) 30%, transparent); }
+  .job .ico {
+    width:46px; height:46px; border-radius:12px; display:grid; place-items:center; font-size:24px; margin-bottom:10px;
+    background:color-mix(in srgb, var(--c) 18%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+  .job h3 { margin:0; font-size:17px; }
+  .job .price { color:var(--gold); font-size:14px; font-weight:600; margin:2px 0 8px; }
+  .badge { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.05); }
+  .badge::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .badge.free { color:var(--ok); } .badge.free::before { animation:pulse 1.6s infinite; }
+  .badge.busy { color:var(--warn); }
+  .badge.wage { color:var(--accent); position:absolute; top:12px; right:12px; } .badge.wage::before { display:none; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(52,210,123,.6) } 100% { box-shadow:0 0 0 8px rgba(52,210,123,0) } }
+
+  /* ── sizes ── */
+  .picked { margin-top:26px; padding:18px; border-radius:18px; background:linear-gradient(180deg,rgba(28,39,53,.7),rgba(22,31,43,.4)); border:1px solid var(--line); animation:rise .25s ease-out; }
+  @keyframes rise { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  .picked .top { display:flex; gap:14px; align-items:center; }
+  .picked .top .ico { font-size:34px; }
+  .picked h2 { margin:0; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; margin-top:16px; }
+  .card { --t:#8c9aab; position:relative; background:var(--card); border:1px solid var(--line); border-top:4px solid var(--t); border-radius:var(--radius); padding:16px; display:flex; flex-direction:column; gap:6px; transition:transform .15s, box-shadow .15s; }
+  .card:hover { transform:translateY(-3px); box-shadow:0 12px 30px rgba(0,0,0,.35); }
+  .card.t0 { --t:#c98a4b; } .card.t1 { --t:#c7d2de; } .card.t2 { --t:var(--gold); background:linear-gradient(180deg,rgba(255,200,61,.08),var(--card) 60%); }
+  .card.exact { --t:var(--accent); border-style:dashed; border-top-style:solid; }
+  .card.bp { --t:#b58cff; }
+  .card h4 { margin:0; font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--t); }
+  .card .coins { font:800 30px/1.1 Georgia,serif; color:var(--gold); display:flex; align-items:center; gap:8px; }
+  .card .coins small { font:600 14px system-ui,sans-serif; color:var(--dim); }
+  .card .units { color:var(--text); font-size:15px; }
+  .card input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .card input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .mini { width:20px; height:20px; border-radius:50%; flex:none; background:radial-gradient(circle at 35% 30%, #fff2b8, var(--gold) 40%, var(--gold2) 75%, var(--gold-dark)); box-shadow:0 0 8px rgba(255,200,61,.5); }
+
+  button.go {
+    margin-top:auto; border:0; border-radius:10px; padding:11px; font:inherit; font-weight:800; cursor:pointer; color:#062012;
+    background:linear-gradient(180deg,#5cf29c,var(--ok)); box-shadow:0 4px 0 #1b8a4c, 0 8px 18px rgba(52,210,123,.25); transition:transform .08s, box-shadow .08s, filter .15s;
+  }
+  button.go:hover { filter:brightness(1.08); }
+  button.go:active { transform:translateY(3px); box-shadow:0 1px 0 #1b8a4c; }
+  button.go:disabled { background:var(--line); color:var(--dim); box-shadow:none; cursor:default; transform:none; filter:none; }
+  button.alt { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.alt:hover { border-color:var(--accent); }
+  button.danger { background:none; color:var(--bad); border:1px solid color-mix(in srgb, var(--bad) 60%, transparent); border-radius:10px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.danger:hover { background:rgba(255,107,94,.1); }
+
+  /* ── contracts ── */
+  .panel { background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin-bottom:14px; }
+  .contract .head { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .contract .ico { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; font-size:22px; background:rgba(255,255,255,.05); }
+  .contract h3 { margin:0; font-size:18px; }
+  .state { margin-left:auto; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:4px 10px; border-radius:999px; }
+  .state.active { color:var(--ok); background:rgba(52,210,123,.12); }
+  .state.ready { color:var(--gold); background:rgba(255,200,61,.12); animation:glow 1.8s ease-in-out infinite; }
+  .state.queued { color:var(--warn); background:rgba(255,179,71,.12); }
+  @keyframes glow { 50% { box-shadow:0 0 14px rgba(255,200,61,.45) } }
+  .bar { height:12px; background:var(--bg); border-radius:999px; overflow:hidden; margin:12px 0 8px; box-shadow:inset 0 1px 2px rgba(0,0,0,.5); }
+  .bar i { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,var(--gold2),var(--gold),#ffe58a); background-size:200% 100%; animation:shine 2.4s linear infinite; transition:width .6s ease; }
+  @keyframes shine { to { background-position:-200% 0 } }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .row input { padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  code, .cmd { font-family:ui-monospace,Consolas,monospace; background:rgba(0,0,0,.35); border:1px solid var(--line); padding:1px 6px; border-radius:6px; color:#ffe9a8; }
+
+  /* ── roster ── */
+  .people { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .person { display:flex; gap:12px; align-items:flex-start; background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:12px; }
+  .avatar { --c:var(--gold); width:42px; height:42px; flex:none; border-radius:12px; display:grid; place-items:center; font:800 18px Georgia,serif; color:#0d1117;
+    background:linear-gradient(135deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c)); }
+  .person b { display:block; } .person .dim { font-size:13px; }
   .free { color:var(--ok); }
-  h2 { font-size:18px; margin:20px 0 8px; }
+  .mix { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 16px; }
+  .mix span { font-size:13px; padding:3px 10px; border-radius:999px; background:var(--card); border:1px solid var(--line); color:var(--dim); }
+
+  /* ── me ── */
+  .me { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .ring { width:120px; height:120px; border-radius:50%; display:grid; place-items:center; margin:6px auto 10px;
+    background:conic-gradient(var(--gold) calc(var(--p)*1%), var(--line) 0); }
+  .ring div { width:92px; height:92px; border-radius:50%; background:var(--card); display:grid; place-items:center; text-align:center; line-height:1.1; }
+  .ring b { font:800 24px Georgia,serif; color:var(--gold); }
+  .rates { display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-size:14px; }
+  .rates span:nth-child(even) { color:var(--gold); font-weight:700; text-align:right; }
+  .history { list-style:none; margin:0; padding:0; }
+  .history li { position:relative; padding:8px 0 8px 22px; border-left:2px solid var(--line); margin-left:6px; }
+  .history li::before { content:""; position:absolute; left:-6px; top:15px; width:10px; height:10px; border-radius:50%; background:var(--gold); box-shadow:0 0 8px rgba(255,200,61,.6); }
+  .history time { display:block; color:var(--dim); font-size:12px; }
+
+  /* ── popup ── */
+  .veil { position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:20px; background:rgba(5,8,12,.72); backdrop-filter:blur(4px); animation:fade .18s ease-out; }
+  .veil[hidden] { display:none; }
+  @keyframes fade { from { opacity:0 } }
+  .modal { position:relative; width:min(460px,100%); background:linear-gradient(180deg,#1f2c3c,var(--card)); border:1px solid var(--line); border-radius:20px; padding:28px 24px 22px; text-align:center;
+    box-shadow:0 30px 80px rgba(0,0,0,.6); animation:pop .35s cubic-bezier(.2,1.4,.4,1); overflow:hidden; }
+  @keyframes pop { from { opacity:0; transform:scale(.85) translateY(12px) } }
+  .modal.good { border-color:rgba(52,210,123,.55); }
+  .modal.bad { border-color:rgba(255,107,94,.55); }
+  .modal .big { width:76px; height:76px; margin:0 auto 12px; border-radius:50%; display:grid; place-items:center; font-size:40px; font-weight:900; }
+  .modal.good .big { color:#062012; background:radial-gradient(circle at 35% 30%,#a6ffcb,var(--ok)); box-shadow:0 0 0 8px rgba(52,210,123,.15), 0 0 40px rgba(52,210,123,.4); }
+  .modal.bad .big { color:#2a0703; background:radial-gradient(circle at 35% 30%,#ffc2bb,var(--bad)); box-shadow:0 0 0 8px rgba(255,107,94,.15); }
+  .modal.ask .big { color:#1a1200; background:radial-gradient(circle at 35% 30%,#fff2b8,var(--gold)); box-shadow:0 0 0 8px rgba(255,200,61,.15); }
+  .modal h3 { margin:0 0 6px; font:800 26px/1.2 Georgia,serif; }
+  .modal .body { color:var(--dim); }
+  .modal .facts { margin:16px 0 4px; display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; }
+  .modal .facts div { background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .modal .facts small { display:block; color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+  .modal .next { margin-top:14px; padding:12px; border-radius:12px; background:rgba(255,200,61,.08); border:1px solid rgba(255,200,61,.3); color:var(--text); text-align:left; }
+  .modal .buttons { display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+  .modal .buttons button { min-width:130px; }
+  .spark { position:absolute; top:62px; left:50%; width:14px; height:14px; border-radius:50%; pointer-events:none;
+    background:radial-gradient(circle at 35% 30%,#fff2b8,var(--gold) 45%,var(--gold2)); animation:burst .9s ease-out forwards; }
+  @keyframes burst { from { transform:translate(-50%,0) scale(1); opacity:1 } to { transform:translate(calc(-50% + var(--x)), var(--y)) scale(.4); opacity:0 } }
+
+  .toast { position:fixed; left:50%; bottom:22px; z-index:40; transform:translateX(-50%); padding:12px 18px; border-radius:12px; font-weight:600; box-shadow:0 12px 30px rgba(0,0,0,.5); animation:rise .2s ease-out; }
+  .toast.ok { background:#123824; border:1px solid var(--ok); } .toast.bad { background:#3d1612; border:1px solid var(--bad); }
+  .toast[hidden] { display:none; }
+
+  @media (max-width:640px) { .purse { margin-left:0; width:100%; } .stat { flex:1; } .modal .facts { grid-template-columns:1fr; } }
+  @media (prefers-reduced-motion:reduce) { *, *::before { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1><span>NPCBA</span> · NPC Banking Association</h1>
-  <div class="purse" id="purse">Loading…</div>
+  <div class="coin" aria-hidden="true"><i>N</i></div>
+  <div class="brand">
+    <h1>NPCBA</h1>
+    <p>NPC Banking Association · coins minted from diamonds, workers for hire</p>
+  </div>
+  <div class="purse" id="purse"><div class="stat"><small>Loading</small><b>…</b></div></div>
 </header>
-<nav id="tabs">
-  <button data-tab="hire" class="on">Hire</button>
-  <button data-tab="contracts">My contracts</button>
-  <button data-tab="roster">Roster</button>
-  <button data-tab="me">Me</button>
-</nav>
+<nav><div id="tabs">
+  <button data-tab="hire" class="on">⚒ Hire</button>
+  <button data-tab="contracts">📜 My contracts<span class="count" id="ccount" hidden></span></button>
+  <button data-tab="roster">👥 Roster</button>
+  <button data-tab="me">🪙 Me</button>
+</div></nav>
 <main>
-  <div class="msg" id="msg"></div>
   <section id="hire">
-    <p class="dim">Pick a job, then how much work. Coins come from your inventory in the game, so be online. Unused coins come back when the contract ends.</p>
-    <div class="grid" id="jobs"></div>
+    <p class="lead">Pick a job, then how much work. Coins come from your inventory in the game, so be online. Anything unused comes back when the contract ends.</p>
+    <div class="jobs" id="jobs"></div>
     <div id="sizes"></div>
   </section>
   <section id="contracts" hidden></section>
   <section id="roster" hidden></section>
   <section id="me" hidden></section>
 </main>
+
+<div class="veil" id="veil" hidden><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"></div></div>
+<div class="toast" id="toast" hidden></div>
+
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = n => Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toString();
+  const LOOK = {
+    lumberjack:['🪓','#6fcf5b'], farmer:['🌾','#f5d04a'], miner:['⛏️','#8fb4d9'], quarry:['🪨','#b0a596'], builder:['🧱','#e08a5b'],
+    smelter:['🔥','#ff7b42'], rancher:['🐄','#d9a26b'], bodyguard:['🛡️','#5ab4ff'], trader:['📚','#3fd9a0'], courier:['📦','#c79bff']
+  };
+  const look = k => LOOK[k] || ['👷','#ffc83d'];
   let me = null, jobs = null, pick = null, busy = false;
 
   async function call(name, body) {
     const opts = body ? { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Arc-Map':'1' }, body:JSON.stringify(body) } : {};
     const r = await fetch('api/npcba/' + name, opts);
     const j = await r.json().catch(() => ({ error:'The server sent something odd.' }));
-    if (r.status === 401) { say('Signed out. Type /npcba in the game for a new link.', true); throw new Error('signed out'); }
+    if (r.status === 401) { popup({ kind:'bad', icon:'!', title:'Signed out', body:'Type <span class="cmd">/npcba</span> in the game for a new link.' }); throw new Error('signed out'); }
     if (!r.ok) throw new Error(j.error || 'Something went wrong.');
     return j;
   }
-  function say(text, bad) { const m = $('msg'); m.textContent = text; m.className = 'msg ' + (bad ? 'bad' : 'ok'); if (!bad) setTimeout(() => m.className = 'msg', 5000); }
+
+  // ── popup and toast ──────────────────────────────────
+  let onClose = null;
+  function popup({ kind, icon, title, body = '', facts = [], next = '', buttons = [{ label:'Got it', cls:'go' }], sparks = false }) {
+    const m = $('modal');
+    m.className = 'modal ' + kind;
+    m.innerHTML = `<div class="big">${icon}</div><h3 id="mtitle">${title}</h3><div class="body">${body}</div>`
+      + (facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><small>${k}</small>${v}</div>`).join('')}</div>` : '')
+      + (next ? `<div class="next">${next}</div>` : '')
+      + `<div class="buttons">${buttons.map((b, i) => `<button class="${b.cls || 'alt'}" data-i="${i}">${b.label}</button>`).join('')}</div>`;
+    if (sparks) for (let i = 0; i < 14; i++) {
+      const s = document.createElement('i'); s.className = 'spark';
+      const a = Math.PI * 2 * i / 14, d = 90 + Math.random() * 60;
+      s.style.setProperty('--x', Math.cos(a) * d + 'px'); s.style.setProperty('--y', Math.sin(a) * d * .7 - 20 + 'px');
+      s.style.animationDelay = Math.random() * .12 + 's'; m.appendChild(s);
+    }
+    m.querySelectorAll('.buttons button').forEach(b => b.onclick = () => { const f = buttons[+b.dataset.i].run; close(); if (f) f(); });
+    $('veil').hidden = false;
+    onClose = buttons.find(b => b.cancel)?.run || null;
+    m.querySelector('.buttons button').focus();
+  }
+  function close() { $('veil').hidden = true; onClose = null; }
+  $('veil').onclick = e => { if (e.target === $('veil')) close(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('veil').hidden) close(); });
+
+  let toastTimer;
+  function toast(text, bad) {
+    const t = $('toast'); t.textContent = text; t.className = 'toast ' + (bad ? 'bad' : 'ok'); t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 4500);
+  }
 
   async function act(name, body, done) {
-    if (busy) return; busy = true;
-    try { me = await call(name, body); purse(); say(done); renderContracts(); renderMe(); await loadJobs(); }
-    catch (e) { if (e.message !== 'signed out') say(e.message, true); }
+    if (busy) return null; busy = true;
+    try { me = await call(name, body); purse(); renderContracts(); renderMe(); await loadJobs(); if (done) toast(done); return me; }
+    catch (e) { if (e.message !== 'signed out') toast(e.message, true); return null; }
     finally { busy = false; }
   }
 
-  function purse() {
-    const c = me.online ? `<span>On you: <b>${me.coins}</b> coins</span>` : `<span>You're not in the game: coins are read from your inventory when you are.</span>`;
-    $('purse').innerHTML = `${c}<span>Minted this week: ${me.weeklyUsed}/${me.weeklyLimit}</span><span>Contracts: ${me.contracts.length}/${me.maxContracts}</span>`
-      + (me.mailbox ? `<span>Mailbox: ${me.mailbox} (in game: /npcba mailbox)</span>` : '');
+  // ── hiring, with a popup either way ─────────────────
+  async function hire(j, body, what) {
+    if (busy) return; busy = true;
+    const before = new Set((me?.contracts || []).map(c => c.id));
+    try {
+      me = await call('hire', body);
+      purse(); renderContracts(); renderMe(); await loadJobs();
+      const c = me.contracts.find(x => !before.has(x.id));
+      const [ico] = look(j.key);
+      const facts = c ? [['Job', `${ico} ${esc(j.name)}`], ['Paid', `${c.paid} coins`], ['Buys', `${fmt(c.units)} ${esc(c.unit)}`], ['Coins left on you', me.online ? me.coins : '–']] : [];
+      let title = `${esc(j.name)} hired!`, next = '';
+      if (c && c.state === 'queued') {
+        title = 'You\'re in the queue!';
+        next = `Every ${esc(j.name.toLowerCase())} is busy, so you're <b>number ${c.queuePosition}</b>. Your coins are held; when a worker is free you'll get a <b>[Start here]</b> message in the game chat.`;
+      } else if (c && c.worker) {
+        title = `${esc(c.worker)} is hired!`;
+        next = `In the game, stand where the work is and click <b>[Start here]</b> in chat, or type <span class="cmd">/npcba start ${esc(c.worker)}</span>. They'll walk over and get going.`;
+      }
+      popup({ kind:'good', icon:'✓', title, body:esc(what), facts, next, sparks:true,
+        buttons:[{ label:'See my contracts', cls:'alt', run:() => tab('contracts') }, { label:'Great!', cls:'go' }] });
+    } catch (e) {
+      if (e.message !== 'signed out') popup({ kind:'bad', icon:'✕', title:'Not hired', body:esc(e.message) + '<br><br>No coins were taken.' });
+    } finally { busy = false; }
   }
 
-  // ── hire ─────────────────────────────────────────────
+  // ── header stats ─────────────────────────────────────
+  function purse() {
+    $('purse').innerHTML = (me.online
+        ? `<div class="stat gold"><small>Coins on you</small><b><span class="mini" style="display:inline-block;vertical-align:-2px;margin-right:6px"></span>${me.coins}</b></div>`
+        : `<div class="stat wide">You're not in the game: coins are read from your inventory when you are.</div>`)
+      + `<div class="stat"><small>Minted this week</small><b>${me.weeklyUsed}</b><span class="dim"> / ${me.weeklyLimit}</span></div>`
+      + `<div class="stat"><small>Contracts</small><b>${me.contracts.length}</b><span class="dim"> / ${me.maxContracts}</span></div>`
+      + (me.mailbox ? `<div class="stat"><small>Mailbox</small><b>${me.mailbox}</b><span class="dim"> · /npcba mailbox</span></div>` : '');
+    const n = me.contracts.length; $('ccount').hidden = !n; $('ccount').textContent = n;
+  }
+
+  // ── hire tab ─────────────────────────────────────────
   async function loadJobs() {
     jobs = await call('jobs');
-    $('jobs').innerHTML = jobs.jobs.map(j => `<div class="job${pick === j.key ? ' on' : ''}" data-job="${j.key}"><h3>${esc(j.name)}</h3>
-      <div class="small">${j.daily ? `${fmt(j.wage)} coins a day (daily wage)` : `1 coin = ${fmt(j.unitsPerCoin)} ${esc(j.unit)}`}</div>
-      <div class="small ${j.free ? 'free' : ''}">${j.free ? j.free + ' free' : 'All busy' + (j.queue ? ` · ${j.queue} queued` : ' · you\'d be first in the queue')}</div></div>`).join('');
-    document.querySelectorAll('.job').forEach(el => el.onclick = () => { pick = el.dataset.job; loadJobs(); });
+    $('jobs').innerHTML = jobs.jobs.map(j => {
+      const [ico, col] = look(j.key);
+      const perDay = j.daily ? j.wage : j.unit.includes('days') ? 1 / j.unitsPerCoin : 0;
+      const price = perDay ? `${fmt(perDay)} coin${perDay === 1 ? '' : 's'} a day` : `1 coin = ${fmt(j.unitsPerCoin)} ${esc(j.unit)}`;
+      const avail = j.free ? `<span class="badge free">${j.free} free</span>`
+        : `<span class="badge busy">${j.queue ? `Busy · ${j.queue} queued` : 'Busy · you\'d be next'}</span>`;
+      return `<button class="job${pick === j.key ? ' on' : ''}" data-job="${j.key}" style="--c:${col}">
+        ${j.daily ? '<span class="badge wage">Daily wage</span>' : ''}<div class="ico">${ico}</div><h3>${esc(j.name)}</h3><div class="price">${price}</div>${avail}</button>`;
+    }).join('');
+    document.querySelectorAll('.job').forEach(el => el.onclick = () => { pick = el.dataset.job; loadJobs(); setTimeout(() => $('sizes').scrollIntoView({ behavior:'smooth', block:'nearest' }), 50); });
     renderSizes();
   }
 
   function renderSizes() {
     const j = jobs.jobs.find(x => x.key === pick);
-    if (!j) { $('sizes').innerHTML = '<p class="dim" style="margin-top:16px">Pick a job above.</p>'; return; }
-    const units = c => fmt(c * j.unitsPerCoin);
-    let html = `<h2>${esc(j.name)}</h2><p class="dim">${esc(j.description)}</p><div class="cards">`;
-    if (j.daily) {
-      html = `<h2>${esc(j.name)}</h2><p class="dim">${esc(j.description)}</p><p class="dim">Paid a daily wage: <b>${fmt(j.wage)} coins</b> for every
-        Minecraft day on duty (20 minutes while it's working; resting while nobody's online doesn't count). Up to ${jobs.maxDays} days at a time;
-        top up to add days, and unused days come back if you cancel.</p><div class="cards">`;
-      for (const s of jobs.daySizes) {
-        const c = Math.max(jobs.minCoins, Math.ceil(s.days * j.wage - 1e-9));
-        html += `<div class="card"><h4>${s.label}</h4><div class="coins">${c} coins</div><div class="units">${s.days} days</div>
-          <button class="go" data-days="${s.days}" data-label="${s.label}">Hire for ${s.days} days</button></div>`;
-      }
-    }
-    for (const s of (j.daily ? [] : jobs.sizes)) {
-      html += `<div class="card"><h4>${s.label}</h4><div class="coins">${s.coins} coins</div><div class="units">${units(s.coins)} ${esc(j.unit)}</div>
-        <button class="go" data-coins="${s.coins}" data-label="${s.label}">Hire for ${s.coins} coins</button></div>`;
-    }
+    if (!j) { $('sizes').innerHTML = '<p class="dim" style="margin-top:22px;text-align:center">⬆ Pick a job to see what it costs.</p>'; return; }
+    const [ico] = look(j.key);
+    const coinsTag = c => `<div class="coins"><span class="mini"></span>${c}<small>coins</small></div>`;
+    let html = `<div class="picked"><div class="top"><span class="ico">${ico}</span><div><h2>${esc(j.name)}</h2><div class="dim">${esc(j.description)}</div></div></div>`;
+    if (j.daily) html += `<p class="dim" style="margin:14px 0 0">💰 Paid a <b style="color:var(--text)">daily wage of ${fmt(j.wage)} coins</b> for every Minecraft day on duty
+      (20 minutes while it's working; resting while nobody's online doesn't count). Up to ${jobs.maxDays} days at a time; top up to add days, and unused days come back if you cancel.</p>`;
+    html += '<div class="cards">';
+    const tiers = j.daily ? jobs.daySizes : jobs.sizes;
+    tiers.forEach((s, i) => {
+      const c = j.daily ? Math.max(jobs.minCoins, Math.ceil(s.days * j.wage - 1e-9)) : s.coins;
+      const amount = j.daily ? `${s.days} days on duty` : `${fmt(s.coins * j.unitsPerCoin)} ${esc(j.unit)}`;
+      html += `<div class="card t${i}"><h4>${s.label}</h4>${coinsTag(c)}<div class="units">${amount}</div>
+        <button class="go" ${j.daily ? `data-days="${s.days}"` : `data-coins="${s.coins}"`} data-label="${s.label}">Hire for ${c} coins</button></div>`;
+    });
     html += `<div class="card exact"><h4>Exact amount</h4><input id="exact" type="number" min="1" ${j.daily ? `max="${jobs.maxDays}"` : ''} step="1" placeholder="How many ${j.daily ? 'days' : esc(j.unit)}?">
-      <div class="coins" id="exactCoins">–</div><div class="units" id="exactUnits">Type how much work you want; the price rounds up to whole coins (at least ${jobs.minCoins}).</div>
+      <div class="coins" id="exactCoins">–</div><div class="units dim" id="exactUnits">Type how much work you want; the price rounds up to whole coins (at least ${jobs.minCoins}).</div>
       <button class="go" id="exactGo" disabled>Hire</button></div>`;
-    if (j.key === 'builder') {
-      for (const b of jobs.blueprints) {
-        html += `<div class="card"><h4>${esc(b.name)}</h4><div class="coins">${b.coins} coins</div><div class="units">up to ${b.blocks} blocks placed (the most it can cost)</div>
-          <button class="go" data-blueprint="${esc(b.name)}">Hire for ${b.coins} coins</button></div>`;
-      }
+    if (j.key === 'builder') for (const b of jobs.blueprints) {
+      html += `<div class="card bp"><h4>🏛 ${esc(b.name)}</h4>${coinsTag(b.coins)}<div class="units">up to ${b.blocks} blocks placed</div><div class="dim">The most it can cost: unused coins come back.</div>
+        <button class="go" data-blueprint="${esc(b.name)}">Hire for ${b.coins} coins</button></div>`;
     }
-    $('sizes').innerHTML = html + '</div>';
+    $('sizes').innerHTML = html + '</div></div>';
     document.querySelectorAll('#sizes button.go[data-coins]').forEach(b => b.onclick = () =>
-      act('hire', { job:j.key, coins:+b.dataset.coins, label:b.dataset.label }, `Hired a ${j.name.toLowerCase()}. Watch the game chat for [Start here].`));
+      hire(j, { job:j.key, coins:+b.dataset.coins, label:b.dataset.label }, `${b.dataset.label} contract.`));
     document.querySelectorAll('#sizes button.go[data-days]').forEach(b => b.onclick = () =>
-      act('hire', { job:j.key, units:+b.dataset.days, label:b.dataset.label }, `Hired a ${j.name.toLowerCase()}. Watch the game chat for [Start here].`));
+      hire(j, { job:j.key, units:+b.dataset.days, label:b.dataset.label }, `${b.dataset.label} contract: ${b.dataset.days} days.`));
     document.querySelectorAll('#sizes button.go[data-blueprint]').forEach(b => b.onclick = () =>
-      act('hire', { job:j.key, blueprint:b.dataset.blueprint }, `Hired a builder for ${b.dataset.blueprint}.`));
+      hire(j, { job:j.key, blueprint:b.dataset.blueprint }, `To build ${b.dataset.blueprint}.`));
     const ex = $('exact');
     ex.oninput = () => {
       const u = Math.ceil(+ex.value || 0);
       const c = u > 0 ? Math.max(jobs.minCoins, Math.ceil(u / j.unitsPerCoin - 1e-9)) : 0;
-      $('exactCoins').textContent = c ? c + ' coins' : '–';
-      $('exactUnits').textContent = u > 0 ? (j.daily && u > jobs.maxDays ? `At most ${jobs.maxDays} days.` : `${u} ${j.daily ? 'days' : j.unit}`) : 'Type how much work you want.';
+      $('exactCoins').innerHTML = c ? `<span class="mini"></span>${c}<small>coins</small>` : '–';
+      $('exactUnits').textContent = u > 0 ? (j.daily && u > jobs.maxDays ? `At most ${jobs.maxDays} days.` : `${u} ${j.daily ? 'days on duty' : j.unit}`) : 'Type how much work you want.';
       if (j.daily && u > jobs.maxDays) { $('exactGo').disabled = true; return; }
       $('exactGo').disabled = !c; $('exactGo').textContent = c ? `Hire for ${c} coins` : 'Hire';
     };
-    $('exactGo').onclick = () => act('hire', { job:j.key, units:Math.ceil(+ex.value), label:'Exact amount' }, `Hired a ${j.name.toLowerCase()}.`);
+    $('exactGo').onclick = () => hire(j, { job:j.key, units:Math.ceil(+ex.value), label:'Exact amount' },
+      `Exact amount: ${Math.ceil(+ex.value)} ${j.daily ? 'days' : j.unit}.`);
   }
 
-  // ── contracts ────────────────────────────────────────
+  // ── contracts tab ────────────────────────────────────
   function renderContracts() {
     const el = $('contracts');
-    if (!me.contracts.length) { el.innerHTML = '<p class="dim">No contracts. Hire someone on the Hire tab.</p>'; return; }
+    if (!me.contracts.length) {
+      el.innerHTML = `<div class="panel" style="text-align:center;padding:36px"><div style="font-size:40px">📜</div><h2 style="margin:8px 0">No contracts yet</h2>
+        <p class="dim">Hire someone on the Hire tab and they'll show up here.</p><button class="go" style="padding:10px 22px" id="toHire">Hire a worker</button></div>`;
+      $('toHire').onclick = () => tab('hire');
+      return;
+    }
     el.innerHTML = me.contracts.map(c => {
+      const [ico, col] = look(c.job);
       const pct = Math.min(100, c.units ? 100 * c.done / c.units : 0);
       const who = c.worker ? `${esc(c.worker)} the ${esc(c.jobName.toLowerCase())}` : `A ${esc(c.jobName.toLowerCase())}`;
-      const state = c.state === 'queued' ? `Queued: number ${c.queuePosition}. Your ${c.paid} coins are held; leaving the queue gives them back.`
-        : c.state === 'ready' ? `Ready. In the game, stand where they should work and type <b>/npcba start ${esc(c.worker)}</b>.`
-        : `${fmt(c.done)} of ${fmt(c.units)} ${esc(c.unit)} · ${fmt(c.charged)} of ${c.paid} coins used`;
+      const label = { queued:`Queued #${c.queuePosition}`, ready:'Ready to start', active:'Working' }[c.state] || c.state;
+      const state = c.state === 'queued' ? `Waiting for a free worker. Your ${c.paid} coins are held; leaving the queue gives them back.`
+        : c.state === 'ready' ? `In the game, stand where they should work and click <b>[Start here]</b>, or type <span class="cmd">/npcba start ${esc(c.worker)}</span>.`
+        : `<b>${fmt(c.done)}</b> of ${fmt(c.units)} ${esc(c.unit)} · <b>${fmt(c.charged)}</b> of ${c.paid} coins used`;
       let extra = '';
       if (c.job === 'trader' && c.state === 'active') {
-        extra = `<div class="row"><span class="dim">Order a book:</span><input id="en-${c.id}" placeholder="mending" size="12"><input id="lv-${c.id}" type="number" min="1" max="5" value="1" style="width:60px">
-          <button class="alt" data-order="${c.id}">Order</button><span class="dim">1 coin · top level 3 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 5 · paid when bought</span></div>`
+        extra = `<div class="row"><span class="dim">📚 Order a book:</span><input id="en-${c.id}" placeholder="mending" size="12"><input id="lv-${c.id}" type="number" min="1" max="5" value="1" style="width:64px">
+          <button class="alt" data-order="${c.id}">Order</button></div><div class="dim" style="margin-top:4px">1 coin · top level 3 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 5 · paid only when bought</div>`
           + (c.orders.length ? `<div class="dim">Waiting for: ${c.orders.map(esc).join(', ')}</div>` : '');
       }
-      return `<div class="panel"><h3>${who}</h3><div class="dim">${esc(c.label)}</div><div class="bar"><i style="width:${pct}%"></i></div><div>${state}</div>${extra}
-        <div class="row"><input id="tu-${c.id}" type="number" min="1" value="5" style="width:80px"><button class="alt" data-topup="${c.id}">Top up</button>
-        <button class="danger" data-cancel="${c.id}">${c.state === 'queued' ? 'Leave the queue' : 'Cancel'}</button></div></div>`;
+      return `<div class="panel contract"><div class="head"><div class="ico" style="box-shadow:inset 0 0 0 1px ${col}">${ico}</div>
+          <div><h3>${who}</h3><div class="dim">${esc(c.label)}</div></div><span class="state ${c.state}">${label}</span></div>
+        <div class="bar"><i style="width:${pct}%"></i></div><div>${state}</div>${extra}
+        <div class="row"><input id="tu-${c.id}" type="number" min="1" value="${c.unit.includes('days') && c.job !== 'bodyguard' ? 3 : 5}" style="width:80px"><button class="alt" data-topup="${c.id}">➕ Top up (coins)</button>
+        <button class="danger" data-cancel="${c.id}">${c.state === 'queued' ? 'Leave the queue' : 'End contract'}</button></div></div>`;
     }).join('');
     el.querySelectorAll('[data-topup]').forEach(b => b.onclick = () => act('topup', { id:b.dataset.topup, coins:+$('tu-' + b.dataset.topup).value }, 'Topped up.'));
-    el.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { if (confirm('End this contract? Unused coins come back to you.')) act('cancel', { id:b.dataset.cancel }, 'Ended. Unused coins are on their way back.'); });
+    el.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => {
+      const c = me.contracts.find(x => x.id === b.dataset.cancel);
+      popup({ kind:'ask', icon:'?', title:c && c.state === 'queued' ? 'Leave the queue?' : 'End this contract?',
+        body:'The work done so far is paid for; every unused coin comes back to your mailbox in the game.',
+        buttons:[{ label:'Keep it', cls:'alt' }, { label:'Yes, end it', cls:'danger', run:async () => {
+          const r = await act('cancel', { id:b.dataset.cancel });
+          if (r) popup({ kind:'good', icon:'✓', title:'Contract ended', body:'Unused coins are on their way to your mailbox (<span class="cmd">/npcba mailbox</span>).' });
+        } }] });
+    });
     el.querySelectorAll('[data-order]').forEach(b => b.onclick = () => act('order', { id:b.dataset.order, enchant:$('en-' + b.dataset.order).value.trim().replace(/ /g, '_'), level:+$('lv-' + b.dataset.order).value }, 'Ordered.'));
   }
 
-  // ── roster ───────────────────────────────────────────
+  // ── roster tab ───────────────────────────────────────
   async function renderRoster() {
     const r = await call('roster');
-    $('roster').innerHTML = `<p class="dim">${r.size} workers for ${r.activePlayers} active players (2 each, 10 to 40). One of every job; the rest follow what people hire most.</p>
-      <table><tr><th>Name</th><th>Job</th><th>Trait</th><th>Now</th></tr>${r.workers.map(w => `<tr><td>${esc(w.name)}</td><td>${esc(w.job)}</td><td>${esc(w.trait)}</td>
-      <td class="${w.status === 'Free' ? 'free' : ''}">${esc(w.status)}${w.notes.length ? `<div class="dim">${w.notes.map(esc).join('<br>')}</div>` : ''}</td></tr>`).join('')}</table>`;
+    $('roster').innerHTML = `<h2 style="margin-top:0">The guild</h2><p class="lead">${r.size} workers for ${r.activePlayers} active player${r.activePlayers === 1 ? '' : 's'} (2 each, 10 to 40). One of every job; the rest follow what people hire most.</p>
+      <div class="mix">${Object.entries(r.targets).map(([k, n]) => `<span>${esc(k)} × ${n}</span>`).join('')}</div>
+      <div class="people">${r.workers.map(w => {
+        const key = (jobs?.jobs.find(j => j.name === w.job) || {}).key; const [ico, col] = look(key);
+        return `<div class="person"><div class="avatar" style="--c:${col}">${esc(w.name[0] || '?')}</div><div><b>${esc(w.name)}</b>
+          <div class="dim">${ico} ${esc(w.job)} · ${esc(w.trait)}</div><div class="dim ${w.status === 'Free' ? 'free' : ''}" style="font-weight:600">${esc(w.status)}</div>
+          ${w.notes.length ? `<div class="dim" style="font-style:italic">${w.notes.map(esc).join('<br>')}</div>` : ''}</div></div>`;
+      }).join('')}</div>`;
   }
 
-  // ── me ───────────────────────────────────────────────
+  // ── me tab ───────────────────────────────────────────
   function renderMe() {
     const pct = Math.min(100, 100 * me.weeklyUsed / Math.max(1, me.weeklyLimit));
     const resets = me.weeklyResets ? new Date(me.weeklyResets).toLocaleString() : 'now';
-    $('me').innerHTML = `<div class="panel"><h3>${esc(me.name)}</h3>
-      <div>${me.online ? `On you: <b style="color:var(--gold)">${me.coins}</b> coins` : 'Not in the game right now.'}</div>
-      <div class="dim" style="margin-top:8px">Minted this week: ${me.weeklyUsed} of ${me.weeklyLimit} (a rolling 7 days; room comes back from ${esc(resets)})</div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="dim">Deposit diamonds in the game with /npcba deposit: diamond 1 · diamond block 9 · netherite ingot 8 · ancient debris, netherite scrap, echo shard 2.</div></div>
-      <h2>History</h2><table>${me.history.map(h => `<tr><td class="dim">${new Date(h.at).toLocaleString()}</td><td>${esc(h.text)}</td></tr>`).join('') || '<tr><td class="dim">Nothing yet.</td></tr>'}</table>`;
+    $('me').innerHTML = `<div class="me">
+      <div class="panel" style="text-align:center"><h3 style="margin:0">${esc(me.name)}</h3>
+        <div style="margin:10px 0;font-size:15px">${me.online ? `<span class="mini" style="display:inline-block;vertical-align:-4px"></span> <b style="color:var(--gold);font-size:24px">${me.coins}</b> coins on you` : 'Not in the game right now.'}</div>
+        <div class="ring" style="--p:${pct}"><div><b>${me.weeklyUsed}</b><small class="dim">of ${me.weeklyLimit}<br>this week</small></div></div>
+        <div class="dim">A rolling 7 days; room comes back from ${esc(resets)}.</div></div>
+      <div class="panel"><h3 style="margin:0 0 10px">💎 What deposits are worth</h3><div class="rates">
+        <span>Diamond</span><span>1</span><span>Diamond block</span><span>9</span><span>Netherite ingot</span><span>8</span>
+        <span>Ancient debris</span><span>2</span><span>Netherite scrap</span><span>2</span><span>Echo shard</span><span>2</span></div>
+        <p class="dim" style="margin-bottom:0">Deposit in the game (survival) with <span class="cmd">/npcba deposit</span>.</p></div></div>
+      <h2>History</h2><div class="panel"><ul class="history">${me.history.map(h => `<li><time>${new Date(h.at).toLocaleString()}</time>${esc(h.text)}</li>`).join('') || '<li class="dim">Nothing yet.</li>'}</ul></div>`;
   }
 
-  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-    for (const t of ['hire', 'contracts', 'roster', 'me']) $(t).hidden = t !== b.dataset.tab;
-    if (b.dataset.tab === 'roster') renderRoster().catch(e => say(e.message, true));
-  });
+  function tab(name) {
+    document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+    for (const t of ['hire', 'contracts', 'roster', 'me']) $(t).hidden = t !== name;
+    if (name === 'roster') renderRoster().catch(e => toast(e.message, true));
+  }
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => tab(b.dataset.tab));
 
   async function refresh() {
-    try { me = await call('me'); purse(); renderContracts(); renderMe(); } catch (e) { if (e.message !== 'signed out') say(e.message, true); }
+    try { me = await call('me'); purse(); renderContracts(); renderMe(); } catch (e) { if (e.message !== 'signed out') toast(e.message, true); }
   }
-  refresh().then(loadJobs).catch(e => say(e.message, true));
-  setInterval(refresh, 10000);
+  refresh().then(loadJobs).catch(e => toast(e.message, true));
+  setInterval(() => { if ($('veil').hidden) refresh(); }, 10000);
 })();
 </script>
 </body>
