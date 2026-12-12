@@ -125,6 +125,12 @@ itself. Everyone works at the speed of a survival player with the same tool.
   `citizens.think-radius` (64) blocks.
 - **The old employees:** on the first start with the NPCBA, every existing employee became a citizen
   (same name, skin and bed); its tools, backpack and food went to its owner's mailbox, with 10 coins.
+  On the first tick after that it was moved home, out of whatever mine or field it was in: to its bed,
+  else next to its owner's kingdom Core, else onto the ground above where it stood. Kingdom settlers
+  still waiting to be hired became their founder's citizens (no bed yet), and villagers reserved for
+  hiring were let go.
+- **Getting home:** a citizen more than 24 blocks from its bed walks back; if home is over 160
+  blocks away, in another world, or two walks in a row don't get there, it teleports (a puff of cloud).
 
 ---
 

@@ -36,6 +36,7 @@ final class Migration {
         EmployeeManager mgr = plugin.manager();
         Map<UUID, List<ItemStack>> mail = new HashMap<>();
         Map<UUID, List<String>> who = new HashMap<>();
+        List<Employee> moved = new ArrayList<>();
         int n = 0;
         for (Employee e : List.copyOf(mgr.all())) {
             if (e.job == JobType.CITIZEN || e.contract != null) continue;
@@ -85,6 +86,9 @@ final class Migration {
             }
             if (plugin.citizens() != null) plugin.citizens().rollLore(e, e.villagerType, formerJob);
             e.worker = new Worker(plugin, e);
+            e.sellRules.clear();
+            e.sellAll = false;
+            moved.add(e);
             who.computeIfAbsent(e.owner, k -> new ArrayList<>()).add(e.name);
             n++;
         }
@@ -101,6 +105,22 @@ final class Migration {
             plugin.getLogger().info("NPCBA: " + n + " employee(s) of " + who.size() + " owner(s) became citizens; their things went to their owners' mailboxes.");
         }
         npcba.migrationDone();
+        // Home, wherever they were working (a cave, a quarry pit, a far-off route): on the first tick,
+        // once Posterity Kingdoms is up too, so the kingdoms' Cores are known.
+        if (!moved.isEmpty()) org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> {
+            Map<UUID, Integer> perOwner = new HashMap<>();
+            int sent = 0;
+            for (Employee e : moved) {
+                if (e.job != JobType.CITIZEN || plugin.citizens() == null) continue;
+                try {
+                    if (plugin.citizens().sendHome(e, perOwner.merge(e.owner, 1, Integer::sum) - 1) != null) sent++;
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Couldn't move " + e.name + " home: " + ex);
+                }
+            }
+            mgr.save();
+            plugin.getLogger().info("NPCBA: moved " + sent + " new citizen(s) home.");
+        });
         if (n > 0) plugin.getLogger().info("NPCBA migration done (" + String.join(", ", who.values().stream().flatMap(List::stream).toList()) + ").");
     }
 }

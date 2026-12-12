@@ -248,6 +248,66 @@ public final class Citizens implements Listener {
         return names;
     }
 
+    /**
+     * Puts a citizen at home straight away, wherever it is: in its bed's house,
+     * or else next to its kingdom's Core (which becomes its home), or else on
+     * the ground above where it stands (out of an old mine). For the employees
+     * that became citizens in the move to the NPCBA. {@code n} spreads several
+     * round the Core. Returns where it went, or null if its world isn't loaded.
+     */
+    public Location sendHome(Employee e, int n) {
+        Location to = null;
+        if (e.house != null && e.house.bukkitWorld() != null) {
+            to = new Location(e.house.bukkitWorld(), e.house.bed.x() + 0.5, e.house.bed.y(), e.house.bed.z() + 0.5);
+        }
+        if (to == null) {
+            KingdomBridge.Core core = plugin.kingdomBridge().core(plugin.kingdomBridge().kingdomOf(e.owner));
+            org.bukkit.World w = core == null ? null : Bukkit.getWorld(core.world());
+            if (w != null) {
+                int[][] ring = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {2, 2}, {-2, -2}, {2, -2}, {-2, 2}, {3, 0}, {-3, 0}};
+                int[] off = ring[Math.floorMod(n, ring.length)];
+                to = new Location(w, core.x() + off[0] + 0.5, core.y() + 1, core.z() + off[1] + 0.5);
+            }
+        }
+        if (to == null) {
+            Location at = e.location != null ? e.location : e.home;
+            if (at == null || at.getWorld() == null) return null;
+            to = at.clone();
+            if (at.getWorld().getEnvironment() == org.bukkit.World.Environment.NORMAL) {
+                to.setY(at.getWorld().getHighestBlockYAt(at.getBlockX(), at.getBlockZ()) + 1);
+            }
+        }
+        plugin.manager().relocate(e, to);   // its home is there now too
+        return e.location;
+    }
+
+    /**
+     * A kingdom settler from before the NPCBA, still waiting to be hired: it
+     * becomes one of the founder's citizens (free, no bed yet). A founder with
+     * no kingdom any more gets nothing: the settler just goes back to being a
+     * villager. Returns true if it became a citizen.
+     */
+    public boolean adoptSettler(UUID founder, Villager v) {
+        String kingdom = plugin.kingdomBridge().kingdomOf(founder);
+        if (kingdom == null) return false;
+        String type = v.getVillagerType().getKey().getKey();
+        String name = nameFor(founder, v);
+        Personality former = plugin.villagerHiring() == null ? null : plugin.villagerHiring().formerPersonality(v);
+        Location at = v.getLocation();
+        v.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, at.clone().add(0, 1, 0), 20, 0.4, 0.6, 0.4);
+        v.remove();
+        Employee e = create(founder, name, at, type, null);
+        if (former != null) e.personality = former;
+        plugin.manager().save();
+        gossip.add(kingdom, e.name + " has settled in for good.");
+        if (plugin.npcba() != null) {
+            plugin.npcba().bank().notice(founder, "<gold>" + e.name + "</gold> <gray>(one of " + Describe.esc(kingdom) + "'s settlers) is a citizen now."
+                    + " Give them a bed: right-click them, <white>Manage</white>, <white>Move to another bed</white>.");
+        }
+        plugin.getLogger().info("Settler " + e.name + " became a citizen of " + kingdom + ".");
+        return true;
+    }
+
     // ── lore ──────────────────────────────────────────────────────────────
 
     private static final Map<String, String> BIOME = Map.of(

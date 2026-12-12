@@ -313,6 +313,23 @@ Do this with all your NPCs working at once:
 
 ---
 
+## 12. The move from the old employees (do this once, on a copy of the real world)
+
+Only needed before deploying to a server that already has employees. Copy the production `world*`
+folders and `plugins/ArcEmployees/` and `plugins/PosterityKingdoms/` into your test server, then start
+it with the new jars.
+
+- [ ] The console says `NPCBA: n employee(s) of m owner(s) became citizens` and then
+      `NPCBA: moved n new citizen(s) home.`
+- [ ] Each owner's mailbox (`/npcba` → Mailbox) holds their workers' tools, backpacks and food, plus 10 coins.
+      A lot of items is fine: the mailbox pages 45 at a time.
+- [ ] A worker that was down a mine or out on a far field is now at its bed (or next to the kingdom's Core
+      if it had none) and stays there.
+- [ ] A kingdom's unhired settlers became citizens (the founder gets a notice asking to give them a bed).
+- [ ] Restart: nothing is migrated twice, and nobody gets another 10 coins.
+
+---
+
 ## If something goes wrong
 
 - The server console shows errors in red. Copy the lines around one, or the file

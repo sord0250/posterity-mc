@@ -100,6 +100,12 @@ public final class KingdomBridge {
         return null;
     }
 
+    /** Whether PosterityKingdoms is installed and answers. */
+    public boolean available() {
+        look();
+        return kingdomOf != null;
+    }
+
     /** The kingdom this player owns or rules, or null (not in one, or the plugin isn't installed). */
     public String kingdomOf(UUID player) {
         look();

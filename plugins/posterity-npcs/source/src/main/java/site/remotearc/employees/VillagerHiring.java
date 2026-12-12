@@ -227,9 +227,8 @@ public final class VillagerHiring implements Listener {
     }
 
     /**
-     * Every 20 seconds: reserved villagers that are loaded walk to their bed and
-     * then stand still there; ones whose time is up are let go (and their
-     * player told, if on). Ones that aren't loaded are seen to when they are.
+     * Every 20 seconds: villagers reserved before the NPCBA are let go as they
+     * load (and their player told, if on): villagers aren't hired any more.
      */
     private void tendReservations() {
         if (reserved.isEmpty()) return;
@@ -238,20 +237,19 @@ public final class VillagerHiring implements Listener {
             Reservation r = it.next();
             Entity en = Bukkit.getEntity(r.villager());
             if (!(en instanceof Villager v) || !v.isValid()) continue;
-            if (r.expired()) {
-                it.remove();
-                walking.remove(r.villager());
-                PersistentDataContainer pdc = v.getPersistentDataContainer();
-                pdc.remove(reservedKey);
-                pdc.remove(reservedJobKey);
-                v.setAware(true);
-                v.setInvulnerable(settlerOf(v) != null);
-                changed = true;
-                Player owner = Bukkit.getPlayer(r.owner());
-                if (owner != null) Msg.send(owner, "<gray>" + Describe.esc(label(v)) + " got tired of waiting and went back to village life.");
-                continue;
-            }
-            tendReserved(v);
+            // Villagers aren't hired any more (the NPCBA hires workers): every reservation is let go.
+            it.remove();
+            walking.remove(r.villager());
+            PersistentDataContainer pdc = v.getPersistentDataContainer();
+            pdc.remove(reservedKey);
+            pdc.remove(reservedJobKey);
+            v.setAware(true);
+            v.setInvulnerable(settlerOf(v) != null);
+            if (settlerOf(v) != null) settlerIds.add(v.getUniqueId());
+            changed = true;
+            Player owner = Bukkit.getPlayer(r.owner());
+            if (owner != null) Msg.send(owner, "<gray>" + Describe.esc(label(v)) + " went back to village life: villagers aren't hired any more."
+                    + " Workers come from the NPCBA (/npcba); shift-right-click a villager to invite it as a citizen.");
         }
         if (changed) save();
     }
@@ -309,6 +307,14 @@ public final class VillagerHiring implements Listener {
         if (ev.getEntity() instanceof Villager && reserved.remove(ev.getEntity().getUniqueId()) != null) {
             walking.remove(ev.getEntity().getUniqueId());
             save();
+        }
+    }
+
+    /** A settler from before in a chunk that just loaded: seen to on the next check (see leashSettlers). */
+    @EventHandler
+    public void onEntitiesLoad(org.bukkit.event.world.EntitiesLoadEvent ev) {
+        for (Entity en : ev.getEntities()) {
+            if (en instanceof Villager v && v.getPersistentDataContainer().has(settlerKey, PersistentDataType.STRING)) settlerIds.add(v.getUniqueId());
         }
     }
 
@@ -399,6 +405,18 @@ public final class VillagerHiring implements Listener {
             Entity en = Bukkit.getEntity(it.next());
             if (!(en instanceof Villager v) || !v.isValid()) {
                 it.remove();
+                continue;
+            }
+            // Settlers aren't hired any more (the NPCBA hires workers): one still waiting becomes a citizen.
+            java.util.UUID founder = settlerOf(v);
+            if (founder != null && plugin.citizens() != null && plugin.kingdomBridge().available()) {
+                it.remove();
+                if (!plugin.citizens().adoptSettler(founder, v)) {
+                    PersistentDataContainer pdc = v.getPersistentDataContainer();
+                    pdc.remove(settlerKey);
+                    pdc.remove(coreKey);
+                    v.setInvulnerable(false);
+                }
                 continue;
             }
             int expireDays = plugin.settings().settlerExpireDays;
