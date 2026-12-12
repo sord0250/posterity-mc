@@ -590,8 +590,7 @@ final class EmployeesCommand implements TabExecutor {
         String c = "<white>/" + label;
         Msg.send(s, "<gold>" + t.display() + "</gold> <gray>- " + t.description());
         s.sendMessage(Msg.parse("<gray>Hire one from the NPCBA: <white>/npcba</white> (the website), or <white>/npcba hire " + t.key()
-                + " small</white>. One coin buys " + (plugin.npcba() == null ? "?" : site.remotearc.employees.npcba.Guild.fmt(plugin.npcba().guild().unitsPerCoin(t)))
-                + " " + site.remotearc.employees.npcba.Guild.unit(t) + "."));
+                + " small</white>. " + priceText(t) + "."));
         List<String> lines = new ArrayList<>();
         String area = c + " area \\<name> worldedit | radius \\<r> | pos1 | pos2 | show</white> <gray>- ";
         String storage = c + " storage \\<name> vc \\<n> | chest | backpack</white> <gray>- ";
@@ -665,10 +664,19 @@ final class EmployeesCommand implements TabExecutor {
 
     // ── hiring ────────────────────────────────────────────────────────────
 
+    /** "1 coin = 20 logs cut", or for farmers and ranchers "3 coins a day (daily wage)". */
+    private String priceText(JobType t) {
+        if (plugin.npcba() == null) return "Priced by the NPCBA";
+        var g = plugin.npcba().guild();
+        if (site.remotearc.employees.npcba.Guild.wageJob(t)) {
+            return site.remotearc.employees.npcba.Guild.fmt(g.wagePerDay(t)) + " coins a Minecraft day (daily wage, up to " + g.maxDays() + " days)";
+        }
+        return "1 coin = " + site.remotearc.employees.npcba.Guild.fmt(g.unitsPerCoin(t)) + " " + site.remotearc.employees.npcba.Guild.unit(t);
+    }
+
     private void jobs(CommandSender s) {
         for (JobType t : JobType.WORK) {
-            String price = plugin.npcba() == null ? "" : " · 1 coin = " + site.remotearc.employees.npcba.Guild.fmt(plugin.npcba().guild().unitsPerCoin(t))
-                    + " " + site.remotearc.employees.npcba.Guild.unit(t);
+            String price = plugin.npcba() == null ? "" : " · " + priceText(t);
             s.sendMessage(Msg.parse("<gold>" + t.display() + "</gold> <gray>(" + t.key() + ")" + price
                     + "</gray>\n<dark_gray>  " + t.description()));
         }
@@ -1417,6 +1425,11 @@ final class EmployeesCommand implements TabExecutor {
     }
 
     private void setArea(Player p, Employee e, WorkArea area) {
+        String big = mgr().wageAreaTooBig(e, area);
+        if (big != null) {
+            Msg.error(p, big);
+            return;
+        }
         mgr().setArea(e, area);
         Msg.send(p, "<green>" + e.name + " now works in <white>" + area.describe() + "</white> (y " + area.minY() + " to " + area.maxY() + ").");
         if (e.home == null || !area.containsColumn(e.home.getBlockX(), e.home.getBlockZ())) {

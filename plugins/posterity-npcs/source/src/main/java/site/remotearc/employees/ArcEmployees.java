@@ -259,7 +259,8 @@ public final class ArcEmployees extends JavaPlugin {
         }
         // The NPCBA replaced hiring with food and tools: those settings are gone.
         for (String old : java.util.List.of("food", "hiring", "max-employees-per-player", "max-employees-per-kingdom",
-                "villager-hiring.villagers-only", "villager-hiring.settler-expire-days")) {
+                "villager-hiring.villagers-only", "villager-hiring.settler-expire-days",
+                "npcba.prices.farmer", "npcba.prices.rancher")) {   // farmers and ranchers are paid a daily wage now
             if (cfg.isSet(old)) {
                 cfg.set(old, null);
                 changed = true;

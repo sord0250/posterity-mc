@@ -132,6 +132,11 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
 - [ ] **Cancel:** `/npcba cancel <worker>` (or End contract on its card): it leaves, its backpack goes to
       your storage chest, and unused coins come back to `/npcba mailbox`.
 - [ ] **Top up:** `/npcba topup <worker> 5` adds 5 coins to a running contract.
+- [ ] **Daily wage (farmer, rancher):** the Hire page shows "3 coins a day" and Small / Medium / Large as
+      3 / 7 / 14 days. `/npcba hire farmer 3` costs 9 coins; `/npcba contracts` counts *Minecraft days on
+      duty*, which stop while it's paused or nobody's online. `/npcba hire farmer 15` is refused, and so is a
+      top-up past 14 days. Try `/emp area <farmer> radius 12`: refused (a wage worker keeps its starting
+      area size); radius 6 is fine.
 - [ ] **Enchantment order:** hire a trader with a librarian nearby and emeralds and a book in its
       backpack. `/npcba enchant <trader> unbreaking 3`: it rerolls the librarian until it sells
       Unbreaking III, buys it, and charges 3 coins (nothing if it never turns up). Curses are refused.

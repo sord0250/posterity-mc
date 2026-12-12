@@ -121,7 +121,7 @@ public final class NpcbaCommand implements TabExecutor {
 
     private void hire(Player p, String[] a) {
         if (a.length < 3) {
-            Msg.error(p, "/npcba hire <job> <small|medium|large|coins>   e.g. /npcba hire lumberjack small");
+            Msg.error(p, "/npcba hire <job> <small|medium|large|coins>   e.g. /npcba hire lumberjack small (farmers and ranchers: days)");
             return;
         }
         JobType job = JobType.parse(a[1]);
@@ -131,6 +131,22 @@ public final class NpcbaCommand implements TabExecutor {
         }
         Guild g = npcba.guild();
         String size = a[2].toLowerCase(Locale.ROOT);
+        if (Guild.wageJob(job)) {   // a daily wage: the size is in days
+            int days = switch (size) {
+                case "small" -> 3;
+                case "medium" -> 7;
+                case "large" -> g.maxDays();
+                default -> parse(size);
+            };
+            if (days < 1) {
+                Msg.error(p, "/npcba hire " + job.key() + " <small|medium|large|days>: " + Guild.fmt(g.wagePerDay(job))
+                        + " coins a day, up to " + g.maxDays() + " days.");
+                return;
+            }
+            String why = g.hire(p, job, Math.min(days, g.maxDays() + 1), SIZES.containsKey(size) ? Msg.titleCase(size) : days + " days");
+            if (why != null) Msg.error(p, why);
+            return;
+        }
         int coins = SIZES.containsKey(size) ? SIZES.get(size) : parse(size);
         if (coins < Guild.MIN_COINS) {
             Msg.error(p, "At least " + Guild.MIN_COINS + " coins.");

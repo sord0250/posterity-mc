@@ -99,8 +99,14 @@ public final class Guild {
         public double done;
         /** Coins charged for enchantment orders (traders). */
         public int extra;
-        /** Ticks on duty (guards are paid by the Minecraft day). */
+        /** Ticks on duty (guards, and farmers and ranchers on a wage, are paid by the Minecraft day). */
         public long dutyTicks;
+        /**
+         * Paid a daily wage (farmers and ranchers hired since wages came in):
+         * the units are Minecraft days on duty. False for contracts from before,
+         * which keep being billed per crop or animal.
+         */
+        public boolean wage;
         /** "Small", "Exact amount", a blueprint's name. */
         public String label;
         public long created, started;
@@ -115,7 +121,7 @@ public final class Guild {
 
         /** The work done at the job's price, plus orders. */
         public double used(Guild g) {
-            return done / g.unitsPerCoin(job) + extra;
+            return done / g.rate(this) + extra;
         }
 
         /**
@@ -162,14 +168,51 @@ public final class Guild {
             JobType.BUILDER, 100.0, JobType.SMELTER, 320.0, JobType.RANCHER, 10.0, JobType.TRADER, 20.0,
             JobType.COURIER, 1280.0, JobType.BODYGUARD, 1.0));
 
-    /** How much of the job's work one coin buys. */
+    /** Jobs paid a daily wage (coins per Minecraft day on duty) instead of by the piece. */
+    public static boolean wageJob(JobType job) {
+        return job == JobType.FARMER || job == JobType.RANCHER;
+    }
+
+    /** A wage job's coins per Minecraft day on duty ({@code npcba.daily-wage.<job>}, 3). */
+    public double wagePerDay(JobType job) {
+        double d = plugin.getConfig().getDouble("npcba.daily-wage." + job.key(), 3);
+        return d > 0 ? d : 3;
+    }
+
+    /** The most days one wage contract can hold, top-ups included ({@code npcba.daily-max-days}, 14). */
+    public int maxDays() {
+        return Math.max(1, plugin.getConfig().getInt("npcba.daily-max-days", 14));
+    }
+
+    /** What a new contract for this job buys per coin: days for wage jobs, the job's work otherwise. */
     public double unitsPerCoin(JobType job) {
+        return wageJob(job) ? 1.0 / wagePerDay(job) : pieceRate(job);
+    }
+
+    /** What this contract buys per coin (contracts from before wages keep the piece rate). */
+    public double rate(Contract c) {
+        return c.wage ? 1.0 / wagePerDay(c.job) : pieceRate(c.job);
+    }
+
+    /** How much of the job's work one coin buys, paid by the piece. */
+    private double pieceRate(JobType job) {
         double d = plugin.getConfig().getDouble("npcba.prices." + job.key(), DEFAULT_PRICE.getOrDefault(job, 10.0));
         return d > 0 ? d : DEFAULT_PRICE.getOrDefault(job, 10.0);
     }
 
-    /** "logs cut", "crops harvested", "days on duty". */
+    /** What a new contract for this job is counted in: "logs cut", "Minecraft days on duty". */
     public static String unit(JobType job) {
+        return wageJob(job) ? DAYS : pieceUnit(job);
+    }
+
+    /** What this contract is counted in. */
+    public static String unit(Contract c) {
+        return c.wage ? DAYS : pieceUnit(c.job);
+    }
+
+    private static final String DAYS = "Minecraft days on duty";
+
+    private static String pieceUnit(JobType job) {
         return switch (job) {
             case LUMBERJACK -> "logs cut";
             case FARMER -> "crops harvested";
@@ -180,13 +223,14 @@ public final class Guild {
             case RANCHER -> "animals bred, culled or sheared";
             case TRADER -> "trades made";
             case COURIER -> "items moved";
-            case BODYGUARD -> "Minecraft days on duty";
+            case BODYGUARD -> DAYS;
             case CITIZEN -> "nothing";
         };
     }
 
-    /** The job's work so far, read from its counters (guards: days on duty). */
+    /** The job's work so far, read from its counters (guards and wage contracts: days on duty). */
     double counter(Contract c, Employee e) {
+        if (c.wage) return c.dutyTicks / 24000.0;
         Employee.Stats s = e.stats;
         return switch (c.job) {
             case LUMBERJACK -> s.logsCut;
@@ -485,6 +529,9 @@ public final class Guild {
         if (p.getGameMode() != org.bukkit.GameMode.SURVIVAL && !p.hasPermission("employees.admin")) {
             return "Hiring takes coins from your inventory in survival mode.";
         }
+        if (wageJob(job) && units > maxDays() + 1e-9) {
+            return "A " + job.display().toLowerCase(Locale.ROOT) + " can be hired for at most " + maxDays() + " days at a time.";
+        }
         int coins = priceOf(job, units);
         if (!Coins.take(p, coins)) {
             return "That costs " + Coins.text(coins) + " and you're carrying " + Coins.count(p) + ". Coins come from your inventory"
@@ -494,7 +541,8 @@ public final class Guild {
         npcba.bank().spent(p.getUniqueId(), coins, "hired a " + job.display().toLowerCase(Locale.ROOT) + " (" + label + ")");
         Contract c = new Contract(UUID.randomUUID().toString().substring(0, 8), p.getUniqueId(), job);
         c.paid = coins;
-        c.units = units;
+        c.wage = wageJob(job);
+        c.units = c.wage ? coins / wagePerDay(job) : units;   // whole coins buy a little more than asked, never less
         c.label = label;
         c.created = now;
         contracts.put(c.id, c);
@@ -507,7 +555,7 @@ public final class Guild {
                     + " is busy: you're number <white>" + queuePosition(c) + "</white> in the queue. You'll hear when one is free;"
                     + " leaving the queue gives the coins back.");
         }
-        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + units + " " + unit(job) + ").");
+        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + fmt(c.units) + " " + unit(c) + ").");
         return null;
     }
 
@@ -546,7 +594,7 @@ public final class Guild {
         dirty = true;
         Msg.send(p, "<gold>" + e.name + " the " + c.job.display().toLowerCase(Locale.ROOT) + " is here.</gold> <gray>They work the area round this spot."
                 + " Right-click them to change their work area or where they deliver. The contract ends after <white>" + fmt(c.units) + " "
-                + unit(c.job) + "</white>; unused coins come back.");
+                + unit(c) + "</white>; unused coins come back.");
         return null;
     }
 
@@ -561,10 +609,15 @@ public final class Guild {
     public String topUp(Player p, Contract c, int coins) {
         if (c == null || !c.owner.equals(p.getUniqueId())) return "That isn't your contract.";
         if (coins < 1 || coins > 10_000) return "Top up by at least 1 coin.";
+        if (c.wage && c.units + coins * rate(c) > maxDays() + 1e-9) {
+            int room = (int) Math.floor((maxDays() - c.units) * wagePerDay(c.job) + 1e-9);
+            return "A contract holds at most " + maxDays() + " days" + (room > 0 ? ": top up by " + Coins.text(room) + " or less." : ", and this one is full.")
+                    + " When it runs out, hire them again.";
+        }
         if (!Coins.take(p, coins)) return "You're carrying " + Coins.count(p) + " coins, not " + coins + ".";
         npcba.bank().spent(p.getUniqueId(), coins, "topped up " + (c.worker == null ? c.job.display() : c.worker) + "'s contract");
         c.paid += coins;
-        c.units += coins * unitsPerCoin(c.job);
+        c.units += coins * rate(c);
         dirty = true;
         return null;
     }
@@ -591,14 +644,16 @@ public final class Guild {
         int refund = (int) Math.round(c.paid - c.charged(this));
         if (refund > 0) npcba.bank().mint(c.owner, refund, "refund: " + (c.worker == null ? c.job.display() : c.worker) + "'s contract " + why, false);
         String who = c.worker == null ? "Your " + c.job.display().toLowerCase(Locale.ROOT) + " contract" : c.worker + "'s contract";
-        npcba.bank().notice(c.owner, "<gold>" + who + " ended (" + why + ").</gold> <gray>" + fmt(c.done) + " " + unit(c.job)
-                + (refund > 0 ? "; " + Coins.text(refund) + " came back to you." : "."));
+        npcba.bank().notice(c.owner, "<gold>" + who + " ended (" + why + ").</gold> <gray>" + fmt(c.done) + " " + unit(c)
+                + (refund > 0 ? "; " + Coins.text(refund) + " came back to you." : ".")
+                + (c.wage && why.equals("the work is done") ? " Want them back? <white><click:run_command:/npcba hire " + c.job.key()
+                + " small>[Hire a " + c.job.display().toLowerCase(Locale.ROOT) + " again]</click></white>" : ""));
         contracts.remove(c.id);
         Member m = member(c.worker);
         if (m != null && c.id.equals(m.contract)) {
             m.contract = null;
             if (e != null) npcba.gossip(plugin.kingdomBridge().kingdomOf(c.owner), m.name + " finished up for " + ownerName(c.owner) + ": "
-                    + fmt(c.done) + " " + unit(c.job) + ".");
+                    + fmt(c.done) + " " + unit(c) + ".");
             retrainIfSpare(m, targets());
             assignNext(m);
         }
@@ -649,7 +704,7 @@ public final class Guild {
                 end(c, "the worker was lost");
                 continue;
             }
-            if (c.job == JobType.BODYGUARD && !e.paused && !mgr.resting(e) && e.knockedOutUntil == 0) c.dutyTicks += 100;
+            if ((c.wage || c.job == JobType.BODYGUARD) && !e.paused && !mgr.resting(e) && e.knockedOutUntil == 0) c.dutyTicks += 100;
             double done = counter(c, e);
             if (done != c.done) {
                 c.done = done;
@@ -775,7 +830,7 @@ public final class Guild {
         return switch (c.state) {
             case QUEUED -> who + ": queued, number " + queuePosition(c) + " (" + Coins.text(c.paid) + " held)";
             case READY -> who + ": waiting for you to start them (/npcba start " + c.worker + ")";
-            case ACTIVE -> who + ": " + fmt(Math.min(c.done, c.units)) + " of " + fmt(c.units) + " " + unit(c.job) + ", "
+            case ACTIVE -> who + ": " + fmt(Math.min(c.done, c.units)) + " of " + fmt(c.units) + " " + unit(c) + ", "
                     + fmt(c.charged(this)) + " of " + c.paid + " coins used";
         };
     }
@@ -815,6 +870,7 @@ public final class Guild {
                     c.done = s.getDouble("done");
                     c.extra = s.getInt("extra");
                     c.dutyTicks = s.getLong("duty-ticks");
+                    c.wage = s.getBoolean("wage");
                     c.label = s.getString("label", "");
                     c.created = s.getLong("created");
                     c.started = s.getLong("started");
@@ -861,6 +917,7 @@ public final class Guild {
             y.set(k + ".done", c.done);
             if (c.extra > 0) y.set(k + ".extra", c.extra);
             if (c.dutyTicks > 0) y.set(k + ".duty-ticks", c.dutyTicks);
+            if (c.wage) y.set(k + ".wage", true);
             y.set(k + ".label", c.label);
             y.set(k + ".created", c.created);
             if (c.started > 0) y.set(k + ".started", c.started);

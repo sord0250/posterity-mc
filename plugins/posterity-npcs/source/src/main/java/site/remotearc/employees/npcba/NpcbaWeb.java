@@ -106,8 +106,8 @@ public final class NpcbaWeb {
         o.addProperty("id", c.id);
         o.addProperty("job", c.job.key());
         o.addProperty("jobName", c.job.display());
-        o.addProperty("unit", Guild.unit(c.job));
-        o.addProperty("unitsPerCoin", g.unitsPerCoin(c.job));
+        o.addProperty("unit", Guild.unit(c));
+        o.addProperty("unitsPerCoin", g.rate(c));
         o.addProperty("state", c.state.name().toLowerCase(Locale.ROOT));
         if (c.worker != null) o.addProperty("worker", c.worker);
         o.addProperty("paid", c.paid);
@@ -133,6 +133,10 @@ public final class NpcbaWeb {
             e.addProperty("description", j.description());
             e.addProperty("unit", Guild.unit(j));
             e.addProperty("unitsPerCoin", g.unitsPerCoin(j));
+            if (Guild.wageJob(j)) {
+                e.addProperty("daily", true);
+                e.addProperty("wage", g.wagePerDay(j));
+            }
             e.addProperty("free", g.freeCount(j));
             e.addProperty("queue", g.queueLength(j));
             arr.add(e);
@@ -146,6 +150,15 @@ public final class NpcbaWeb {
             sizes.add(e);
         }
         o.add("sizes", sizes);
+        JsonArray days = new JsonArray();   // wage jobs (farmer, rancher): sizes in days
+        for (Object[] s : new Object[][]{{"Small", 3}, {"Medium", 7}, {"Large", g.maxDays()}}) {
+            JsonObject e = new JsonObject();
+            e.addProperty("label", (String) s[0]);
+            e.addProperty("days", Math.min((Integer) s[1], g.maxDays()));
+            days.add(e);
+        }
+        o.add("daySizes", days);
+        o.addProperty("maxDays", g.maxDays());
         o.addProperty("minCoins", Guild.MIN_COINS);
         JsonArray bps = new JsonArray();
         for (String name : npcba.plugin().blueprints().list()) {
@@ -229,7 +242,7 @@ public final class NpcbaWeb {
         } else {
             units = Math.round(num(body, "coins")) * g.unitsPerCoin(job);
         }
-        if (units < 1) throw new Refused("Pick an amount of work.");
+        if (units <= 0) throw new Refused("Pick an amount of work.");
         String why = g.hire(p, job, units, label);
         if (why != null) throw new Refused(why);
         return me(me);

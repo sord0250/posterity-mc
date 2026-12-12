@@ -65,7 +65,8 @@ Anything a worker leaves behind, and every refund, goes to your **mailbox** (`/n
 **Guild.** The NPCBA keeps a roster of named workers (twice the players active in the last 14
 days, 10 to 40), at least one per job, the rest following what people hire most. Hire one with
 coins up front (`/npcba`, or the website it links to): pick a job and a size (Small 10 /
-Medium 25 / Large 50 coins, or an exact amount; builders price per blueprint). You can have 2
+Medium 25 / Large 50 coins, or an exact amount; builders price per blueprint; farmers and
+ranchers are hired by the day: Small 3 / Medium 7 / Large 14 days). You can have 2
 contracts at a time. If no worker of that job is free you join its queue. The contract ends
 when the work is done, when you cancel it, or after you've been offline for 7 days; unused
 coins come back to your mailbox.
@@ -73,12 +74,12 @@ coins come back to your mailbox.
 | Job | One coin buys |
 |---|---|
 | Lumberjack | 20 logs cut |
-| Farmer | 40 crops harvested |
+| Farmer | daily wage: 3 coins per Minecraft day on duty (up to 14 days a contract) |
 | Miner | 10 ores mined |
 | Quarry | 50 blocks dug |
 | Builder | 100 blocks placed |
 | Smelter | 320 items smelted |
-| Rancher | 10 animals worked |
+| Rancher | daily wage: 3 coins per Minecraft day on duty (up to 14 days a contract) |
 | Trader | 20 trades (plus enchantment orders: 1 / 3 top level / 5 prized, charged only on success) |
 | Courier | 1280 items carried |
 | Bodyguard | 1 Minecraft day on duty |

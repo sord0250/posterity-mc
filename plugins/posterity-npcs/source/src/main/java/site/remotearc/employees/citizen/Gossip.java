@@ -147,7 +147,7 @@ public final class Gossip implements Listener {
         Guild.Contract ct = here.get(random.nextInt(here.size()));
         String owner = plugin.getServer().getOfflinePlayer(ct.owner).getName();
         return pick("worker", Map.of("worker", ct.worker, "job", ct.job.display().toLowerCase(Locale.ROOT), "done", Guild.fmt(Math.floor(ct.done)),
-                "unit", Guild.unit(ct.job), "owner", owner == null ? "someone" : owner));
+                "unit", Guild.unit(ct), "owner", owner == null ? "someone" : owner));
     }
 
     private String citizen(Employee c) {

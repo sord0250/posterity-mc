@@ -533,6 +533,11 @@ public final class OutOfBody implements Listener {
             plugin.hangoutSpots().add(kingdomOwner, new site.remotearc.employees.HangoutSpots.Spot(hangoutName, area));
             Msg.send(p, "<green>\"" + Describe.esc(hangoutName) + "\" is now a hangout spot: <white>" + area.describe() + "</white> (y " + area.minY() + " to " + area.maxY() + ").");
         } else {
+            String big = plugin.manager().wageAreaTooBig(e, area);
+            if (big != null) {
+                site.remotearc.employees.util.Msg.error(p, big);
+                return;
+            }
             plugin.manager().setArea(e, area);
             Msg.send(p, "<green>" + e.name + " now works in <white>" + area.describe() + "</white> (y " + area.minY() + " to " + area.maxY() + ").");
         }

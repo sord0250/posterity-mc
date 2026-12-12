@@ -206,15 +206,21 @@ Each job is charged by a counter the plugin already keeps (`Employee.Stats`).
 | Job | 1 coin buys | Counted from |
 |---|---|---|
 | Lumberjack | 20 logs | `logsCut` |
-| Farmer | 40 crops | `cropsHarvested` |
+| Farmer | **daily wage:** 1/3 of a Minecraft day on duty (3 coins a day, at most 14 days a contract; see below) | time on duty |
 | Miner | 10 ores | `oresMined` |
 | Quarry | 50 blocks dug | `blocksMined` |
 | Builder | 100 blocks placed or repaired | `blocksPlaced` + `blocksRepaired` |
 | Smelter | 320 items smelted | `itemsSmelted` |
-| Rancher | 10 animals bred, culled or sheared | `animalsBred` + `animalsCulled` + `sheepSheared` |
+| Rancher | **daily wage:** as the farmer | time on duty |
 | Trader | 20 trades, or an enchantment order (4.8) | `tradesMade` |
 | Courier | 1,280 items moved | `itemsMoved` |
 | Guard / Bodyguard | 1 Minecraft day on duty | time spawned and not resting |
+
+**Farmers and ranchers are paid a daily wage** (changed after the first version). Their output is set
+by crop growth and breeding cooldowns, not by how hard they work, so they're paid for their time: 3 coins
+per Minecraft day on duty (about what a typical farm earned per crop before), hired by the day, at most
+14 days per contract. Their work area is capped at the size they're hired with, so a wage can't buy a
+huge field.
 
 **How these were set: a contract costs about the same playing time as doing the work yourself.** That's
 mining time, at 1 coin ≈ 72 seconds, compared with the time the work would take a player with good tools:

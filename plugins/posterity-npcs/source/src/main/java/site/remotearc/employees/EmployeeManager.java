@@ -712,6 +712,21 @@ public final class EmployeeManager {
     }
 
     /**
+     * Why this work area is too big for a worker on a daily wage (farmers and
+     * ranchers: paid by the day, not the crop, so a huge field would be a
+     * bargain), or null if it's fine. Its limit is the area it gets when hired.
+     */
+    public String wageAreaTooBig(Employee e, site.remotearc.employees.util.WorkArea area) {
+        if (e.contract == null || area == null || plugin.npcba() == null) return null;
+        var c = plugin.npcba().guild().contractOf(e);
+        if (c == null || !c.wage) return null;
+        int side = plugin.settings().job(e.job).areaRadius() * 2 + 1;
+        if (area.width() <= side && area.length() <= side) return null;
+        return "That area is " + area.width() + "x" + area.length() + ": a " + e.job.display().toLowerCase(java.util.Locale.ROOT)
+                + " on a daily wage works at most " + side + "x" + side + ".";
+    }
+
+    /**
      * Takes an employee out of the world without firing it the old way: no
      * villager comes back and nothing is dropped. Returns what it carried
      * (backpack and armour) for the caller to hand on (an NPCBA worker's

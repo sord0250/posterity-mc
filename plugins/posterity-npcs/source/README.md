@@ -84,9 +84,15 @@ itself. Everyone works at the speed of a survival player with the same tool.
   you cancel it (`/npcba cancel <worker>`, or End contract on its card), or when you haven't been
   online for `npcba.end-after-offline-days` (7). Unused coins come back to your mailbox. `/npcba topup`
   adds coins to a running contract.
-- **Prices** (`npcba.prices`, work per coin): lumberjack 20 logs, farmer 40 crops, miner 10 ores,
-  quarry 50 blocks, builder 100 blocks, smelter 320 items, rancher 10 animals, trader 20 trades,
-  courier 1280 items, bodyguard 1 Minecraft day.
+- **Prices** (`npcba.prices`, work per coin): lumberjack 20 logs, miner 10 ores, quarry 50 blocks,
+  builder 100 blocks, smelter 320 items, trader 20 trades, courier 1280 items, bodyguard 1 Minecraft day.
+- **Daily wage: farmers and ranchers** (`npcba.daily-wage`, 3 coins per Minecraft day on duty). Their
+  output is set by how fast crops grow and animals breed, so they're paid for their time: a day counts
+  only while they're on duty (not paused, knocked out or resting while nobody's online). Hire them by the
+  day (Small 3 / Medium 7 / Large 14 days, or an exact number); one contract holds at most
+  `npcba.daily-max-days` (14), top-ups included, and then you hire again (behind anyone already queueing).
+  Their work area can't be bigger than the one they start with (`jobs.<job>.area-radius`). Farmer and
+  rancher contracts from before the wage stay billed by the crop or animal until they end.
 - **Enchantment orders:** `/npcba enchant <trader> <enchantment> [level]` has a trader worker watch
   its librarians for that book (it rerolls unlocked ones), and buy it with its emeralds when one
   turns up. 1 coin, 3 for the top level, 5 for prized ones (mending, frost walker...), charged only
@@ -1041,7 +1047,8 @@ existing file automatically on startup. The main knobs:
 |---|---|---|
 | `npcba.weekly-limit`, `starter-coins`, `contracts-per-player`, `end-after-offline-days` | 100, 10, 2, 7 | See [The NPCBA](#the-npcba) |
 | `npcba.roster.min`, `max`, `per-active-player` | 10, 40, 2 | The guild's size |
-| `npcba.prices.<job>` | 20, 40, 10... | Work one coin buys |
+| `npcba.prices.<job>` | 20, 10, 50... | Work one coin buys |
+| `npcba.daily-wage.farmer`, `rancher`, `npcba.daily-max-days` | 3, 3, 14 | Daily wages: coins per Minecraft day, most days per contract |
 | `npcba.offer-resource-pack` | true | Offer the coin's gold tint on join |
 | `citizens.max-per-kingdom`, `invite-bread`, `bed-radius`, `think-radius` | 10, 16, 128, 64 | See [Citizens](#citizens) |
 | `villager-hiring.natural-only`, `release-on-fire`, `kingdom-settlers` | true, true, 2 | Which villagers can be invited; settlers |

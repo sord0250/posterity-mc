@@ -25,17 +25,26 @@ npcba:
     max: 40
     per-active-player: 2
   # How much of each job's work one coin buys (bodyguard: Minecraft days on duty).
+  # Farmers and ranchers aren't paid by the piece: see daily-wage below.
   prices:
     lumberjack: 20      # logs cut
-    farmer: 40          # crops harvested
     miner: 10           # ores mined
     quarry: 50          # blocks dug
     builder: 100        # blocks placed or repaired
     smelter: 320        # items smelted
-    rancher: 10         # animals bred, sheared, milked...
     trader: 20          # trades made
     courier: 1280       # items carried
     bodyguard: 1        # days on duty
+  # Farmers and ranchers are paid a daily wage: coins for every Minecraft day
+  # (20 minutes) they're on duty. Resting while nobody's online, paused or
+  # knocked out doesn't count. Their work area can't be bigger than the one
+  # they get when hired, so a wage doesn't buy a huge field.
+  daily-wage:
+    farmer: 3
+    rancher: 3
+  # The most days one wage contract can hold, top-ups included. When it runs
+  # out the owner hires again (behind anyone already queueing for that job).
+  daily-max-days: 14
 
 # Citizens: the people who live in a kingdom. They don't work: they sleep in
 # their bed, wander, chat, and tell you the news when you talk to them.
