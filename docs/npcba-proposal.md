@@ -59,23 +59,55 @@ That's the whole system.
 ## 3. The bank and coins
 
 ### 3.1 The coin
-- **What it looks like:** a shiny gold coin item called **NPCBA Coin**, in stacks of 64.
-  - It uses a gold nugget's look with an enchantment shine, so it needs no resource pack. A custom
-    texture can come later with an optional server resource pack.
-- **Only the bank can make one.** Each coin carries a hidden tag that can't be added in survival. A gold
-  nugget renamed in an anvil doesn't count.
+- **What it looks like:** a **gold-tinted nether star** called **NPCBA Coin**, with the lore line
+  *"Minted by the NPCBA"*, in stacks of 64. Underneath it's a nether star item.
+- **The tint comes from a tiny resource pack that the plugin builds and serves itself** (3.2). Natural
+  nether stars look exactly as they do now.
+- **Players who turn the pack off** see an ordinary nether star with the coin's name and lore. It still
+  works as a coin.
+- **Telling coins and real stars apart:**
+  - Survival players can rename an item in an anvil but can't add lore, so the lore line marks a real
+    coin.
+  - The bank goes by a hidden tag that survival players can't add, so a real nether star renamed "NPCBA
+    Coin" is never accepted.
+  - A real nether star is never treated as a coin, and the bank won't take one as a deposit.
 - **It can't be used as anything but money.** The plugin blocks it from:
-  - crafting, so 9 coins can't become a gold ingot
-  - smelting, anvils and smithing tables
-  - villager trading and piglin bartering
+  - crafting, so no beacon made from coins
+  - anvils and smithing tables
+  - villager trading
   - being picked up by mobs
+  - Nether stars have no other uses, so this list is shorter than it would be for a gold item.
+- **Like every nether star it survives explosions.** It still burns in lava.
 - **It's an ordinary item otherwise.** It goes in chests and ender chests, through hoppers and in
   shulker boxes. You can drop it, give it away or trade it. It's dropped when you die and burns in lava,
   like any item.
   - With no land claims on the server, coins in an ordinary chest can be stolen. The **ender chest** is
     the safe place for them.
 
-### 3.2 What the bank pays
+### 3.2 The resource pack (tints the coin only)
+- **What's in it:** one file, `assets/minecraft/items/nether_star.json`, and no images at all. It tells the
+  game:
+
+  > A nether star whose custom model data says `npcba_coin` is drawn with a gold tint. Every other nether
+  > star is drawn as normal.
+
+  The tint is applied in the game, over the vanilla nether star picture, so there's no texture to draw or
+  keep up to date.
+- **The coin item** is a nether star carrying the string `npcba_coin` in its custom model data. Natural
+  nether stars never have that, so they're untouched.
+- **Delivery:**
+  - The plugin builds the pack when the server starts and serves it from its existing web server
+    (port 8101).
+  - It offers the pack to each player when they join, using Paper's resource-pack prompt.
+  - It's **optional**, so nobody is kicked for declining it.
+  - The admin sets up nothing: no hosting, no `server.properties` changes.
+- **After a Minecraft update:**
+  - The pack declares a wide range of supported versions.
+  - If a future version changes the pack format, players get a "made for an older version" notice and the
+    pack still loads. Fixing that is a one-number change in the plugin.
+  - At worst, the coin is shown as a plain nether star until then.
+
+### 3.3 What the bank pays
 
 | Item | Coins |
 |---|---|
@@ -105,7 +137,7 @@ Why these items and nothing else:
 - **Diamonds, ancient debris and echo shards** come only from mining or one-time loot chests. Each is
   real time spent playing.
 
-### 3.3 Weekly limit on new coins
+### 3.4 Weekly limit on new coins
 - Each player can receive up to **100 new coins a week**, from deposits and quests combined, counted
   over the last 7 days rather than resetting on a fixed day. That's about 2 hours of Fortune mining.
 - Prices already cost about the time the work would have taken you (4.3), so the limit isn't what keeps
@@ -115,7 +147,7 @@ Why these items and nothing else:
 - The deposit window and the website show it as a bar: "32 / 100 this week".
 - Coins changing hands between players don't count. Only new coins from the bank do.
 
-### 3.4 Depositing
+### 3.5 Depositing
 - `/npcba deposit` opens a 3-row window anywhere. Put items in and the bottom row shows what you'll get.
   **Confirm** takes them and gives you coins, **Cancel** or closing the window gives them back.
 - Items that aren't bank materials, or that have been renamed, go straight back.
@@ -123,7 +155,7 @@ Why these items and nothing else:
 - **Survival only.** The window refuses players in creative or spectator mode, so nobody can turn
   creative diamonds into coins.
 
-### 3.5 Paying
+### 3.6 Paying
 - **On the website:** the site shows "Coins on you: 37". When you pay, the server takes the coins from
   your **inventory** and holds them for the contract.
   - You must be online. Coins in chests, ender chests or shulker boxes don't count. Take them out first.
@@ -132,7 +164,7 @@ Why these items and nothing else:
   mailbox.
 - **Between players:** hand coins over, drop them, or trade them. No command is needed.
 
-### 3.6 Other money rules
+### 3.7 Other money rules
 - **Starter coins:** every player gets **10 coins** once, the first time they use `/npcba`. That pays for
   a first small contract.
 - **Dupe alarm:** the bank counts every coin it makes and every coin spent on contracts. If more coins
@@ -469,10 +501,12 @@ reason to visit other kingdoms.
 ## 9. Code changes
 
 ### Posterity NPCs: new
-- `bank/Coins.java`: makes coins (hidden tag, look), recognises them, counts and takes them from
-  inventories, and the dupe alarm.
-- `bank/CoinGuard.java`: blocks coins from crafting, smelting, anvils, smithing, trading, bartering and
-  being picked up by mobs or workers.
+- `bank/Coins.java`: makes coins (a nether star with the hidden tag, `npcba_coin` custom model data, name
+  and lore), recognises them, counts and takes them from inventories, and the dupe alarm.
+- `bank/CoinGuard.java`: blocks coins from crafting (the beacon), anvils, smithing, trading and being
+  picked up by mobs or workers.
+- `bank/CoinPack.java`: builds the one-file resource pack, serves it from the web server, and offers it
+  to players when they join (optional).
 - `bank/Bank.java`: deposit values, the 7-day limit, history, admin commands.
   - Saved to `bank.yml` by writing a temporary file and renaming it, never written over in place.
 - `bank/DepositMenu.java`, `bank/Mailbox.java`, `bank/NpcbaCommand.java` (`/npcba`: link, `deposit`,
@@ -536,9 +570,10 @@ reason to visit other kingdoms.
 | Abuse | Prevented by |
 |---|---|
 | Duplicating coins with an item dupe bug | The known dupe bugs are fixed. The dupe alarm notices when more coins are spent than were made. |
-| Counterfeit coins | The hidden tag can't be added in survival. Renamed nuggets don't count. |
+| Counterfeit coins | The hidden tag can't be added in survival. A renamed item has no coin lore and no tag. |
 | Creative-mode copies | Creative players can copy any item, coins included, so the live server must not give creative to non-admins. Depositing is survival-only. |
-| Melting or crafting coins into gold | Blocked by `CoinGuard`. |
+| Crafting coins into a beacon | Blocked by `CoinGuard`. |
+| A renamed real nether star passed off as a coin | It has no lore line, and the bank checks the hidden tag. |
 | Workers earning their own coins | They never collect bank materials or coins (4.7). |
 | Hiring a worker to dig a neighbour's base | Work areas can't come within 150 blocks of another kingdom's Core. |
 | Hoarding workers | 2 per player. Contracts end after 7 days away. |
@@ -597,7 +632,7 @@ citizens:
 
 Each release can be played on its own.
 
-1. **Release 1: coins and the bank.** The coin item and its guards, deposit, mailbox, starter coins, the
+1. **Release 1: coins and the bank.** The coin item, its guards and the tint pack, deposit, mailbox, starter coins, the
    dupe alarm, the website's Me page. Players can start saving coins before contracts exist.
 2. **Release 2: citizens, the guild and migration, together.** Shipping them together means there's
    never a stretch where existing NPCs are gone and there's no way to get workers. Includes the job mix,
