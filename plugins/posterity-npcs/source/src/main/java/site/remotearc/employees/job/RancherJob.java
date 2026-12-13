@@ -339,6 +339,11 @@ final class RancherJob implements Job {
     }
 
     @Override
+    public boolean stalled(Worker w) {
+        return idle.startsWith("No ") || idle.startsWith("Needs food");
+    }
+
+    @Override
     public boolean isReserved(Material m) {
         return m == Material.BUCKET || BREED_FOODS.contains(m);
     }

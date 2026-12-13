@@ -116,6 +116,11 @@ final class FarmerJob implements Job {
     }
 
     @Override
+    public boolean stalled(Worker w) {
+        return idle.startsWith("No ") || idle.startsWith("Out of seeds");
+    }
+
+    @Override
     public boolean isReserved(Material m) {
         return SEED.containsValue(m);
     }

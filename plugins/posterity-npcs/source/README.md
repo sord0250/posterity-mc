@@ -69,7 +69,7 @@ itself. Everyone works at the speed of a survival player with the same tool.
   resource pack the server offers on join (`npcba.offer-resource-pack`); players who decline still see
   the name "NPCBA Coin". A natural nether star is never a coin. Coins can't be used in crafting, an
   anvil, a smithing table or a grindstone, can't be traded to villagers, and aren't picked up by mobs
-  or workers.
+  or workers. They aren't dropped when you die: they stay in your inventory.
 - **Deposits** (`/npcba deposit`, survival mode only): diamond 1 coin, diamond block 9, ancient debris
   2, netherite scrap 2, netherite ingot 8, echo shard 2. Renamed items are refused. Each player can
   mint up to `npcba.weekly-limit` (100) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
@@ -88,7 +88,9 @@ itself. Everyone works at the speed of a survival player with the same tool.
   builder 100 blocks, smelter 320 items, trader 20 trades, courier 1280 items, bodyguard 1 Minecraft day.
 - **Daily wage: farmers and ranchers** (`npcba.daily-wage`, 3 coins per Minecraft day on duty). Their
   output is set by how fast crops grow and animals breed, so they're paid for their time: a day counts
-  only while they're on duty (not paused, knocked out or resting while nobody's online). Hire them by the
+  only while they're on duty: not paused, knocked out or resting while nobody's online, and not stuck
+  on something only you can fix (no work area, out of seeds, no animals in the pen, no breeding food,
+  backpack full with nowhere to deliver). Waiting for crops to grow counts. Hire them by the
   day (Small 3 / Medium 7 / Large 14 days, or an exact number); one contract holds at most
   `npcba.daily-max-days` (14), top-ups included, and then you hire again (behind anyone already queueing).
   Their work area can't be bigger than the one they start with (`jobs.<job>.area-radius`). Farmer and

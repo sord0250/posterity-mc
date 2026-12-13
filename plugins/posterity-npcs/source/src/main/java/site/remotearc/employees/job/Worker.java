@@ -123,6 +123,11 @@ public final class Worker {
     public Random random() { return random; }
     public World world() { return e.location.getWorld(); }
     public State state() { return state; }
+
+    /** Can't work until its player fixes something: backpack full with nowhere to deliver, or a job that's stuck (see Job.stalled). */
+    public boolean stalled() {
+        return state == State.FULL || (state == State.IDLE && job.stalled(this));
+    }
     public String storageProblem() { return storageProblem; }
 
     public ItemStack tool() {

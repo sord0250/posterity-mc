@@ -28,6 +28,15 @@ public interface Job {
     /** Why the employee is idle, e.g. "Waiting for trees to grow". */
     String idleStatus(Worker w);
 
+    /**
+     * Idle because of something only its player can fix (no area, no seeds, an
+     * empty pen), not just waiting for the work to come round (crops growing).
+     * A worker on a daily wage isn't charged for that time.
+     */
+    default boolean stalled(Worker w) {
+        return false;
+    }
+
     /** Items kept back from deliveries (up to the job's reserve) because the job consumes them. */
     boolean isReserved(Material m);
 

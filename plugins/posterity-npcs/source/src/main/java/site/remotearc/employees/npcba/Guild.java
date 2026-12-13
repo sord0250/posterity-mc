@@ -704,7 +704,8 @@ public final class Guild {
                 end(c, "the worker was lost");
                 continue;
             }
-            if ((c.wage || c.job == JobType.BODYGUARD) && !e.paused && !mgr.resting(e) && e.knockedOutUntil == 0) c.dutyTicks += 100;
+            if ((c.wage || c.job == JobType.BODYGUARD) && !e.paused && !mgr.resting(e) && e.knockedOutUntil == 0
+                    && !(c.wage && e.worker != null && e.worker.stalled())) c.dutyTicks += 100;   // a wage isn't charged while it's stuck waiting on you
             double done = counter(c, e);
             if (done != c.done) {
                 c.done = done;
