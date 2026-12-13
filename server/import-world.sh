@@ -58,6 +58,7 @@ rm -f "$NEW/session.lock"
 # Where the current world goes: a new folder every time, made before anything is stopped.
 mkdir -p "$BASE/backups"
 KEEP="$(mktemp -d "$BASE/backups/world-before-import-$(date +%Y-%m-%d_%H%M%S)-XXXX")"
+chmod 755 "$KEEP"   # mktemp makes it private to root; the nightly backup (as minecraft) lists this folder
 
 WAS_RUNNING=0
 if systemctl is-active --quiet minecraft; then

@@ -34,7 +34,9 @@ if [ "$rc" -gt 1 ]; then
   exit "$rc"
 fi
 say "save-on"
-find "$BACKUPS" -name 'world-*.tar.gz' -mtime +7 -delete
+# Only the archives at the top: never into folders like world-before-import-* (root's, unreadable here).
+find "$BACKUPS" -maxdepth 1 -type f -name 'world-*.tar.gz' -mtime +7 -delete \
+  || echo "Couldn't delete some old backups in $BACKUPS." >&2
 echo "Backed up to $file ($(du -h "$file" | cut -f1))."
 
 # ---- Off-site copy -----------------------------------------------------------
