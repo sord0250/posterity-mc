@@ -59,7 +59,7 @@ picked up by mobs. 1 coin = 1 diamond.
 
 **Bank.** `/npcba deposit` (survival only) mints coins from diamonds (1), diamond blocks (9),
 ancient debris (2), netherite scrap (2), netherite ingots (8) and echo shards (2); renamed items
-are refused. Up to 100 coins a week per player. Everyone gets 10 starter coins on first join.
+are refused. Up to 500 coins a week per player. Everyone gets 10 starter coins on first join.
 Anything a worker leaves behind, and every refund, goes to your **mailbox** (`/npcba mailbox`).
 
 **Guild.** The NPCBA keeps a roster of named workers (twice the players active in the last 14

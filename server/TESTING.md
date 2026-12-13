@@ -115,7 +115,7 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
       grindstone, sold to a villager, or picked up by a zombie (drop one near a zombie).
 - [ ] **Deposit** (in survival): `/npcba deposit`, put diamonds in. The middle shows what they're worth;
       **Confirm** gives coins, **Cancel** (or closing) gives the diamonds back. A renamed diamond is
-      refused. Try putting in more than 100 diamonds' worth: refused (weekly limit).
+      refused. Try putting in more than 500 diamonds' worth: refused (weekly limit).
 - [ ] **Admin:** `/npcba admin give <you> 50`, `/npcba admin take <you> 5`, `/npcba admin info` (coins
       minted vs spent).
 - [ ] **Roster:** `/npcba roster`: 10 named workers, at least one per job.

@@ -79,7 +79,7 @@ public final class Bank {
     // ── settings ──────────────────────────────────────────────────────────
 
     int weeklyLimit() {
-        return Math.max(0, plugin.getConfig().getInt("npcba.weekly-limit", 100));
+        return Math.max(0, plugin.getConfig().getInt("npcba.weekly-limit", 500));
     }
 
     int starterCoins() {

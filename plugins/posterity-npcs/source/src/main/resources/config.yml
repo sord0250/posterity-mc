@@ -7,7 +7,7 @@ currency-symbol: "$"
 # them on contracts with the NPCBA's guild of workers: /npcba, or its website.
 npcba:
   # Coins one player can mint in any 7 days (the starter coins don't count).
-  weekly-limit: 100
+  weekly-limit: 500
   # Coins every player gets once, the first time they join.
   starter-coins: 10
   # Contracts one player can have at once (queued ones count).

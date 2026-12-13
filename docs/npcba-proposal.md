@@ -41,7 +41,7 @@ That's the whole system.
 | What the bank buys | **Diamonds, ancient debris, netherite scrap and ingots, echo shards** | None of these can be farmed, and our workers are never allowed to collect them (see 4.7). |
 | Fixed or market prices? | **Fixed.** | Nothing for the admin to tune, and no outside price feed that can break. |
 | How prices are set | **About the same playing time as doing the work yourself** | Workers never make the game easier than playing it. |
-| Limit on new coins | **100 coins a week per player** from deposits and quests together | A safety limit on what a dupe bug or an unforeseen trick could earn. |
+| Limit on new coins | **500 coins a week per player** from deposits and quests together | A safety limit on what a dupe bug or an unforeseen trick could earn. It also keeps NPCs from being the whole game: really huge projects take a few weeks. (Raised from 100, which was less than one large build.) |
 | Rent by time or pay per job? | **Per unit of work** (per log, ore, block placed...), prepaid | Pay grows with output, which is exactly what was broken. A builder's price follows the size of the build. |
 | Do workers have set jobs? | **Yes.** Each worker has one trade. **The mix of jobs follows what players hire most.** | It feels like a real guild. If everyone wants lumberjacks, there are more lumberjacks. |
 | How workers end | Quota reached, cancelled, or renter away 7 days | Ends on its own and refunds itself. Nobody has to clean up. |
@@ -138,13 +138,14 @@ Why these items and nothing else:
   real time spent playing.
 
 ### 3.4 Weekly limit on new coins
-- Each player can receive up to **100 new coins a week**, from deposits and quests combined, counted
-  over the last 7 days rather than resetting on a fixed day. That's about 2 hours of Fortune mining.
+- Each player can receive up to **500 new coins a week**, from deposits and quests combined, counted
+  over the last 7 days rather than resetting on a fixed day. That's about 10 hours of Fortune mining:
+  enough for a large build or two busy workers, so it rarely holds back a steady player.
 - Prices already cost about the time the work would have taken you (4.3), so the limit isn't what keeps
   contracts fair. It's a safety limit: it caps what a dupe bug or an unforeseen trick could earn.
 - Past the limit the deposit window refuses the items and says when there's room again. Players keep
   their diamonds for next week.
-- The deposit window and the website show it as a bar: "32 / 100 this week".
+- The deposit window and the website show it as a bar: "32 / 500 this week".
 - Coins changing hands between players don't count. Only new coins from the bank do.
 
 ### 3.5 Depositing
@@ -250,7 +251,7 @@ already gathered, so collecting the materials, which is most of a build, is stil
 | 512 logs | almost nothing | **26 coins** (about 30 min of Fortune mining for 30 min of chopping) |
 | A 12,000-block build | almost nothing | **120 coins** (about 2.4 h of mining for 5 h of placing) |
 | A 9×9 quarry hole, 32 deep (2,592 blocks) | almost nothing | **52 coins** |
-| Most logs a player can buy in a week | ~12,000 (a double chest every two days) | **~2,000 (about 31 stacks)** |
+| Most logs a player can buy in a week | ~12,000 (a double chest every two days) | **~10,000 (about 156 stacks), if all 500 coins go on logs** |
 
 ### 4.4 Hiring on the website
 1. **Pick a job.** Each job shows how many of its workers are free ("Lumberjacks: 2 of 6 free").
@@ -493,7 +494,7 @@ reason to visit other kingdoms.
   - **Explore:** "Find a cherry grove and tell me about it." You visit the biome, then come back.
   - **Deliver:** "Take this letter to Fern in Oakhold." This sends players to other kingdoms.
 - **Rewards** are coins, priced by the same time rule as everything else, and they count toward the
-  100-a-week limit.
+  500-a-week limit.
   - **Fetch rewards are a little below what a worker would charge to produce the items.** That way
     hiring a worker to fill quests never makes a profit.
   - Quests never ask for bank materials or coins.
@@ -602,7 +603,7 @@ These are good defaults. The admin never has to change them.
 ```yaml
 npcba:
   values: {DIAMOND: 1, DIAMOND_BLOCK: 9, ANCIENT_DEBRIS: 2, NETHERITE_SCRAP: 2, NETHERITE_INGOT: 8, ECHO_SHARD: 2}
-  weekly-new-coins: 100            # deposits + quests
+  weekly-limit: 500                # deposits + quests
   starter-coins: 10
   max-contracts-per-player: 2
   min-contract: 2

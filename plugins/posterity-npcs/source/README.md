@@ -72,7 +72,7 @@ itself. Everyone works at the speed of a survival player with the same tool.
   or workers.
 - **Deposits** (`/npcba deposit`, survival mode only): diamond 1 coin, diamond block 9, ancient debris
   2, netherite scrap 2, netherite ingot 8, echo shard 2. Renamed items are refused. Each player can
-  mint up to `npcba.weekly-limit` (100) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
+  mint up to `npcba.weekly-limit` (500) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
   once.
 - **Mailbox** (`/npcba mailbox`): refunds, what a worker left behind, coins that didn't fit.
 - **Roster.** The guild has twice as many workers as players active in the last 14 days (10 to 40,
@@ -1053,7 +1053,7 @@ existing file automatically on startup. The main knobs:
 
 | Setting | Default | |
 |---|---|---|
-| `npcba.weekly-limit`, `starter-coins`, `contracts-per-player`, `end-after-offline-days` | 100, 10, 2, 7 | See [The NPCBA](#the-npcba) |
+| `npcba.weekly-limit`, `starter-coins`, `contracts-per-player`, `end-after-offline-days` | 500, 10, 2, 7 | See [The NPCBA](#the-npcba) |
 | `npcba.roster.min`, `max`, `per-active-player` | 10, 40, 2 | The guild's size |
 | `npcba.prices.<job>` | 20, 10, 50... | Work one coin buys |
 | `npcba.daily-wage.farmer`, `rancher`, `npcba.daily-max-days` | 3, 3, 14 | Daily wages: coins per Minecraft day, most days per contract |
