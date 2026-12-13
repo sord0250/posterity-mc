@@ -23,8 +23,16 @@ trap 'say "save-on"' EXIT
 stamp="$(date +%Y-%m-%d_%H%M)"
 file="$BACKUPS/world-$stamp.tar.gz"
 # Every world folder (world, world_nether, world_the_end...) and the plugins' data, not their jars.
-tar -czf "$file" --exclude='plugins/*.jar' --exclude='plugins/.paper-remapped' \
-  $(ls -d world* plugins server.properties whitelist.json ops.json 2>/dev/null)
+# tar exits 1 when a file changed while it was read (a plugin saving its data mid-backup): the
+# archive is still complete, so that's only a warning. 2 or more is a real failure.
+rc=0
+tar -czf "$file" --warning=no-file-changed --exclude='plugins/*.jar' --exclude='plugins/.paper-remapped' \
+  $(ls -d world* plugins server.properties whitelist.json ops.json 2>/dev/null) || rc=$?
+if [ "$rc" -gt 1 ]; then
+  echo "tar failed (exit $rc); no backup made." >&2
+  rm -f "$file"
+  exit "$rc"
+fi
 say "save-on"
 find "$BACKUPS" -name 'world-*.tar.gz' -mtime +7 -delete
 echo "Backed up to $file ($(du -h "$file" | cut -f1))."
