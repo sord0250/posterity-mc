@@ -98,8 +98,6 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
       Without the bread or a free bed it says what's missing.
 - [ ] **Cap:** the kingdom holds 10 citizens. (`/emp config citizens.max-per-kingdom 3` to check the
       refusal quickly, then set it back to 10.)
-- [ ] **Coins on death:** carry some coins and `/kill` yourself: they're still in your inventory when you
-      respawn; everything else dropped.
 - [ ] **Gossip:** die (`/kill`) or have someone log off, then talk to a citizen: the news mentions it.
 - [ ] **Ask to leave:** Manage → Ask to leave → confirm. It turns back into a villager.
 - [ ] **Asleep when far away:** fly 100+ blocks away; citizens stop moving until you come back within 64.

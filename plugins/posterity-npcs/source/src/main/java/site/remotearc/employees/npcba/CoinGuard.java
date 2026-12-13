@@ -5,7 +5,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPickupItemEvent;
-import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -91,18 +90,5 @@ final class CoinGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent ev) {
         if (!(ev.getEntity() instanceof Player) && Coins.is(ev.getItem().getItemStack())) ev.setCancelled(true);
-    }
-
-    /** Coins aren't dropped on death: they stay in the inventory, as with keepInventory. */
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onDeath(PlayerDeathEvent ev) {
-        if (ev.getKeepInventory()) return;
-        for (var it = ev.getDrops().iterator(); it.hasNext(); ) {
-            ItemStack s = it.next();
-            if (Coins.is(s)) {
-                it.remove();
-                ev.getItemsToKeep().add(s);
-            }
-        }
     }
 }

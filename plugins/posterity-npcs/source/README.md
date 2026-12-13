@@ -69,7 +69,7 @@ itself. Everyone works at the speed of a survival player with the same tool.
   resource pack the server offers on join (`npcba.offer-resource-pack`); players who decline still see
   the name "NPCBA Coin". A natural nether star is never a coin. Coins can't be used in crafting, an
   anvil, a smithing table or a grindstone, can't be traded to villagers, and aren't picked up by mobs
-  or workers. They aren't dropped when you die: they stay in your inventory.
+  or workers.
 - **Deposits** (`/npcba deposit`, survival mode only): diamond 1 coin, diamond block 9, ancient debris
   2, netherite scrap 2, netherite ingot 8, echo shard 2. Renamed items are refused. Each player can
   mint up to `npcba.weekly-limit` (100) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
