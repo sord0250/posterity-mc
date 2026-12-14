@@ -115,7 +115,7 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
       grindstone, sold to a villager, or picked up by a zombie (drop one near a zombie).
 - [ ] **Deposit** (in survival): `/npcba deposit`, put diamonds in. The middle shows what they're worth;
       **Confirm** gives coins, **Cancel** (or closing) gives the diamonds back. A renamed diamond is
-      refused. Try putting in more than 100 diamonds' worth: refused (weekly limit).
+      refused. Try putting in more than 500 diamonds' worth: refused (weekly limit).
 - [ ] **Admin:** `/npcba admin give <you> 50`, `/npcba admin take <you> 5`, `/npcba admin info` (coins
       minted vs spent).
 - [ ] **Roster:** `/npcba roster`: 10 named workers, at least one per job.
@@ -132,8 +132,8 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
 - [ ] **Cancel:** `/npcba cancel <worker>` (or End contract on its card): it leaves, its backpack goes to
       your storage chest, and unused coins come back to `/npcba mailbox`.
 - [ ] **Top up:** `/npcba topup <worker> 5` adds 5 coins to a running contract.
-- [ ] **Daily wage (farmer, rancher):** the Hire page shows "3 coins a day" and Small / Medium / Large as
-      3 / 7 / 14 days. `/npcba hire farmer 3` costs 9 coins; `/npcba contracts` counts *Minecraft days on
+- [ ] **Daily wage (farmer, rancher):** the Hire page shows "1 coin a day" and Small / Medium / Large as
+      3 / 7 / 14 days. `/npcba hire farmer 3` costs 3 coins; `/npcba contracts` counts *Minecraft days on
       duty*, which stop while it's paused, nobody's online, or it's stuck (take its seeds away: the
       count stops while it says *Out of seeds*). `/npcba hire farmer 15` is refused, and so is a
       top-up past 14 days. Try `/emp area <farmer> radius 12`: refused (a wage worker keeps its starting
@@ -143,6 +143,9 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
       Unbreaking III, buys it, and charges 3 coins (nothing if it never turns up). Curses are refused.
 - [ ] **Other kingdoms:** a worker started within 150 blocks of *another* kingdom's Core is refused.
 - [ ] **Bank ores are off limits:** a miner skips diamond ore and ancient debris.
+- [ ] **Miner prices by ore:** the Hire page shows the miner as "1 coin = 64 ores mined" with "iron and
+      gold: 32, emerald: 16" under it. Hire a small miner where there's iron: `/npcba contracts` goes up
+      by 2 for each iron ore and by 1 for coal or copper.
 
 ## 5. Every NPC: the basics
 

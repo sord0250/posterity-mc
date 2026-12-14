@@ -72,7 +72,7 @@ itself. Everyone works at the speed of a survival player with the same tool.
   or workers.
 - **Deposits** (`/npcba deposit`, survival mode only): diamond 1 coin, diamond block 9, ancient debris
   2, netherite scrap 2, netherite ingot 8, echo shard 2. Renamed items are refused. Each player can
-  mint up to `npcba.weekly-limit` (100) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
+  mint up to `npcba.weekly-limit` (500) coins in any 7 days. Everyone gets `npcba.starter-coins` (10)
   once.
 - **Mailbox** (`/npcba mailbox`): refunds, what a worker left behind, coins that didn't fit.
 - **Roster.** The guild has twice as many workers as players active in the last 14 days (10 to 40,
@@ -84,9 +84,13 @@ itself. Everyone works at the speed of a survival player with the same tool.
   you cancel it (`/npcba cancel <worker>`, or End contract on its card), or when you haven't been
   online for `npcba.end-after-offline-days` (7). Unused coins come back to your mailbox. `/npcba topup`
   adds coins to a running contract.
-- **Prices** (`npcba.prices`, work per coin): lumberjack 20 logs, miner 10 ores, quarry 50 blocks,
-  builder 100 blocks, smelter 320 items, trader 20 trades, courier 1280 items, bodyguard 1 Minecraft day.
-- **Daily wage: farmers and ranchers** (`npcba.daily-wage`, 3 coins per Minecraft day on duty). Their
+- **Prices** (`npcba.prices`, work per coin): lumberjack 64 logs, miner 64 ores, quarry 256 blocks,
+  builder 100 blocks, smelter 320 items, trader 32 trades, courier 1280 items, bodyguard 2 Minecraft days.
+  Enchantment orders cost 1 coin, 2 for a top level, 3 for the prized ones (Mending, Silk Touch...).
+- **Miner prices by ore** (`npcba.miner-ores`): ores worth more buy fewer per coin: iron and gold 32,
+  emerald 16 (every other ore at the miner's 64). A contract counts in the miner's ores, so an iron
+  ore counts as 2 and an emerald as 4.
+- **Daily wage: farmers and ranchers** (`npcba.daily-wage`, 1 coin per Minecraft day on duty). Their
   output is set by how fast crops grow and animals breed, so they're paid for their time: a day counts
   only while they're on duty: not paused, knocked out or resting while nobody's online, and not stuck
   on something only you can fix (no work area, out of seeds, no animals in the pen, no breeding food,

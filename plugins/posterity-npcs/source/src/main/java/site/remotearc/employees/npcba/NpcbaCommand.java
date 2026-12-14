@@ -139,8 +139,8 @@ public final class NpcbaCommand implements TabExecutor {
                 default -> parse(size);
             };
             if (days < 1) {
-                Msg.error(p, "/npcba hire " + job.key() + " <small|medium|large|days>: " + Guild.fmt(g.wagePerDay(job))
-                        + " coins a day, up to " + g.maxDays() + " days.");
+                Msg.error(p, "/npcba hire " + job.key() + " <small|medium|large|days>: " + Guild.coinsText(g.wagePerDay(job))
+                        + " a day, up to " + g.maxDays() + " days.");
                 return;
             }
             String why = g.hire(p, job, Math.min(days, g.maxDays() + 1), SIZES.containsKey(size) ? Msg.titleCase(size) : days + " days");

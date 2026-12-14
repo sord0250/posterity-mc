@@ -257,6 +257,22 @@ public final class ArcEmployees extends JavaPlugin {
             cfg.set("blueprints.upload-url", "");
             changed = true;
         }
+        // NPCBA prices were cut (and the weekly mint limit raised): settings still at the old
+        // default move to the new one; ones an admin changed are left alone.
+        String[][] repriced = {
+                {"npcba.weekly-limit", "100", "500"},
+                {"npcba.prices.lumberjack", "20", "64"}, {"npcba.prices.miner", "10", "64"},
+                {"npcba.prices.quarry", "50", "256"}, {"npcba.prices.trader", "20", "32"},
+                {"npcba.prices.bodyguard", "1", "2"},
+                {"npcba.daily-wage.farmer", "3", "1"}, {"npcba.daily-wage.rancher", "3", "1"}};
+        for (String[] r : repriced) {
+            if (cfg.isSet(r[0]) && cfg.getDouble(r[0]) == Double.parseDouble(r[1])) {
+                cfg.set(r[0], Integer.parseInt(r[2]));
+                if (r[0].equals("npcba.prices.miner")) cfg.setInlineComments(r[0], java.util.List.of(
+                        "ore blocks mined (coal, copper, redstone, lapis, quartz...): see miner-ores"));
+                changed = true;
+            }
+        }
         // The NPCBA replaced hiring with food and tools: those settings are gone.
         for (String old : java.util.List.of("food", "hiring", "max-employees-per-player", "max-employees-per-kingdom",
                 "villager-hiring.villagers-only", "villager-hiring.settler-expire-days",

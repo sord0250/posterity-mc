@@ -164,19 +164,27 @@ public final class Guild {
     // ── prices ────────────────────────────────────────────────────────────
 
     private static final Map<JobType, Double> DEFAULT_PRICE = new EnumMap<>(Map.of(
-            JobType.LUMBERJACK, 20.0, JobType.FARMER, 40.0, JobType.MINER, 10.0, JobType.QUARRY, 50.0,
-            JobType.BUILDER, 100.0, JobType.SMELTER, 320.0, JobType.RANCHER, 10.0, JobType.TRADER, 20.0,
-            JobType.COURIER, 1280.0, JobType.BODYGUARD, 1.0));
+            JobType.LUMBERJACK, 64.0, JobType.FARMER, 40.0, JobType.MINER, 64.0, JobType.QUARRY, 256.0,
+            JobType.BUILDER, 100.0, JobType.SMELTER, 320.0, JobType.RANCHER, 10.0, JobType.TRADER, 32.0,
+            JobType.COURIER, 1280.0, JobType.BODYGUARD, 2.0));
+
+    /** Ores worth more than the miner's price, by kind: how many of them one coin buys ({@code npcba.miner-ores}). */
+    private static final Map<String, Double> DEFAULT_MINER_ORES = new LinkedHashMap<>();
+    static {
+        DEFAULT_MINER_ORES.put("iron", 32.0);
+        DEFAULT_MINER_ORES.put("gold", 32.0);
+        DEFAULT_MINER_ORES.put("emerald", 16.0);
+    }
 
     /** Jobs paid a daily wage (coins per Minecraft day on duty) instead of by the piece. */
     public static boolean wageJob(JobType job) {
         return job == JobType.FARMER || job == JobType.RANCHER;
     }
 
-    /** A wage job's coins per Minecraft day on duty ({@code npcba.daily-wage.<job>}, 3). */
+    /** A wage job's coins per Minecraft day on duty ({@code npcba.daily-wage.<job>}, 1). */
     public double wagePerDay(JobType job) {
-        double d = plugin.getConfig().getDouble("npcba.daily-wage." + job.key(), 3);
-        return d > 0 ? d : 3;
+        double d = plugin.getConfig().getDouble("npcba.daily-wage." + job.key(), 1);
+        return d > 0 ? d : 1;
     }
 
     /** The most days one wage contract can hold, top-ups included ({@code npcba.daily-max-days}, 14). */
@@ -198,6 +206,50 @@ public final class Guild {
     private double pieceRate(JobType job) {
         double d = plugin.getConfig().getDouble("npcba.prices." + job.key(), DEFAULT_PRICE.getOrDefault(job, 10.0));
         return d > 0 ? d : DEFAULT_PRICE.getOrDefault(job, 10.0);
+    }
+
+    /** An ore's kind for {@code npcba.miner-ores}: "iron" for iron and deepslate iron ore, "nether_gold"... */
+    static String oreKind(org.bukkit.Material ore) {
+        String n = ore.name().toLowerCase(Locale.ROOT);
+        if (n.startsWith("deepslate_")) n = n.substring("deepslate_".length());
+        return n.endsWith("_ore") ? n.substring(0, n.length() - "_ore".length()) : n;
+    }
+
+    /** Ore blocks of this kind one coin buys from a miner: its own price if it has one, the miner's otherwise. */
+    private double orePerCoin(String kind) {
+        double base = pieceRate(JobType.MINER);
+        ConfigurationSection s = plugin.getConfig().getConfigurationSection("npcba.miner-ores");
+        double d = s != null ? s.getDouble(kind, 0) : DEFAULT_MINER_ORES.getOrDefault(kind, 0.0);
+        return d > 0 ? d : base;
+    }
+
+    /**
+     * How many of the miner's ores this ore counts as: 1 for coal or copper, 2 for
+     * iron when iron is 32 a coin against the miner's 64. So a contract's ores
+     * are counted at the miner's price, whatever the mix.
+     */
+    public double oreWeight(org.bukkit.Material ore) {
+        return pieceRate(JobType.MINER) / orePerCoin(oreKind(ore));
+    }
+
+    /** Other prices within the job, for the hiring menus: "iron and gold: 32, emerald: 16", or "". */
+    public String priceNote(JobType job) {
+        if (job != JobType.MINER) return "";
+        ConfigurationSection s = plugin.getConfig().getConfigurationSection("npcba.miner-ores");
+        Map<String, Double> per = new LinkedHashMap<>();
+        if (s == null) per.putAll(DEFAULT_MINER_ORES);
+        else for (String k : s.getKeys(false)) if (s.getDouble(k, 0) > 0) per.put(k.toLowerCase(Locale.ROOT), s.getDouble(k));
+        double base = pieceRate(JobType.MINER);
+        Map<Double, List<String>> byPrice = new LinkedHashMap<>();
+        per.forEach((k, v) -> { if (Math.abs(v - base) > 1e-9) byPrice.computeIfAbsent(v, x -> new ArrayList<>()).add(k.replace('_', ' ')); });
+        List<String> parts = new ArrayList<>();
+        byPrice.forEach((v, kinds) -> parts.add(String.join(" and ", kinds) + ": " + fmt(v)));
+        return String.join(", ", parts);
+    }
+
+    /** "1 coin", "1.5 coins". */
+    public static String coinsText(double coins) {
+        return fmt(coins) + (Math.abs(coins - 1) < 1e-9 ? " coin" : " coins");
     }
 
     /** What a new contract for this job is counted in: "logs cut", "Minecraft days on duty". */
@@ -235,7 +287,7 @@ public final class Guild {
         return switch (c.job) {
             case LUMBERJACK -> s.logsCut;
             case FARMER -> s.cropsHarvested;
-            case MINER -> s.oresMined;
+            case MINER -> s.oreValue;
             case QUARRY -> s.blocksMined;
             case BUILDER -> s.blocksPlaced + s.blocksRepaired;
             case SMELTER -> s.itemsSmelted;
@@ -725,11 +777,11 @@ public final class Guild {
 
     private static final Set<String> PRIZED = Set.of("mending 1", "silk_touch 1", "fortune 3", "looting 3", "unbreaking 3", "efficiency 5");
 
-    /** 1 coin, 3 for the top level, 5 for the prized ones. */
+    /** 1 coin, 2 for the top level, 3 for the prized ones. */
     public static int tier(Enchantment en, int level) {
         String key = en.getKey().getKey() + " " + level;
-        if (PRIZED.contains(key)) return 5;
-        return level >= en.getMaxLevel() ? 3 : 1;
+        if (PRIZED.contains(key)) return 3;
+        return level >= en.getMaxLevel() ? 2 : 1;
     }
 
     public static Enchantment enchantment(String key) {

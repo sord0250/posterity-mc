@@ -158,7 +158,11 @@ final class MinerJob implements Job {
     private static void mined(Worker w, Material type, java.util.Collection<org.bukkit.inventory.ItemStack> drops) {
         w.stash(drops);
         w.e.stats.blocksMined++;
-        if (MaterialList.ORES.contains(type)) w.e.stats.oresMined++;
+        if (MaterialList.ORES.contains(type)) {
+            w.e.stats.oresMined++;
+            var npcba = w.plugin().npcba();
+            w.e.stats.oreValue += npcba == null ? 1 : npcba.guild().oreWeight(type);
+        }
         w.plugin().manager().markDirty();
     }
 

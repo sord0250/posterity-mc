@@ -138,6 +138,9 @@ Why these items and nothing else:
   real time spent playing.
 
 ### 3.4 Weekly limit on new coins
+
+> **Changed after launch:** the limit is now **500** coins a week (`npcba.weekly-limit`), and contract
+> prices were cut (see 4.3).
 - Each player can receive up to **100 new coins a week**, from deposits and quests combined, counted
   over the last 7 days rather than resetting on a fixed day. That's about 2 hours of Fortune mining.
 - Prices already cost about the time the work would have taken you (4.3), so the limit isn't what keeps
@@ -201,6 +204,14 @@ Why these items and nothing else:
   - Joining a queue also counts as demand, so busy jobs grow.
 
 ### 4.3 Prices
+
+> **Changed after launch (December 2026): prices were cut.** Charging the full time the work would
+> take you made hiring cost as much as doing it yourself, and players found that too steep. Per coin
+> now: lumberjack **64 logs**; miner **64 ore blocks** of coal, copper, redstone, lapis or quartz, **32**
+> of iron or gold, **16** of emerald (`npcba.miner-ores`); quarry **256 blocks**; builder 100 blocks
+> (unchanged); smelter 320 items (unchanged); trader **32 trades**; courier 1,280 items (unchanged);
+> guard **2 Minecraft days**; farmer and rancher **1 coin a day**; enchantment orders **1 / 2 / 3**.
+> The weekly limit went from 100 to **500** coins (3.4). The reasoning below is the original one.
 Each job is charged by a counter the plugin already keeps (`Employee.Stats`).
 
 | Job | 1 coin buys | Counted from |
@@ -330,8 +341,8 @@ The trader has two kinds of contract.
 | Tier | Coins | Examples |
 |---|---|---|
 | Basic | 1 | Any enchantment below its top level |
-| Top level | 3 | Top level of everyday enchantments: Power V, Protection IV, Sharpness V, Feather Falling IV |
-| Prized | 5 | Mending, Silk Touch, Fortune III, Looting III, Unbreaking III, Efficiency V |
+| Top level | 2 (was 3) | Top level of everyday enchantments: Power V, Protection IV, Sharpness V, Feather Falling IV |
+| Prized | 3 (was 5) | Mending, Silk Touch, Fortune III, Looting III, Unbreaking III, Efficiency V |
 
 The prices follow the same rule as everything else: re-rolling for a specific top-level book takes a
 player roughly 3 to 6 minutes. So the worker does it no faster than you could. It just saves you the
@@ -602,7 +613,7 @@ These are good defaults. The admin never has to change them.
 ```yaml
 npcba:
   values: {DIAMOND: 1, DIAMOND_BLOCK: 9, ANCIENT_DEBRIS: 2, NETHERITE_SCRAP: 2, NETHERITE_INGOT: 8, ECHO_SHARD: 2}
-  weekly-new-coins: 100            # deposits + quests
+  weekly-new-coins: 500            # deposits + quests (was 100)
   starter-coins: 10
   max-contracts-per-player: 2
   min-contract: 2
@@ -611,20 +622,20 @@ npcba:
   keep-away-from-other-cores: 150
   roster: {per-active-player: 2, min: 10, max: 40, active-days: 14, demand-days: 14}
   prices:                          # 1 coin buys `per` units
-    lumberjack: {per: 20,   counts: [logs]}
-    farmer:     {per: 40,   counts: [crops]}
-    miner:      {per: 10,   counts: [ores]}
-    quarry:     {per: 50,   counts: [mined]}
+    lumberjack: {per: 64,   counts: [logs]}
+    farmer:     {wage-per-day: 1}  # daily wage (was per crop)
+    miner:      {per: 64,   counts: [ores], iron: 32, gold: 32, emerald: 16}
+    quarry:     {per: 256,  counts: [mined]}
     builder:    {per: 100,  counts: [placed, repaired]}
     smelter:    {per: 320,  counts: [smelted]}
-    rancher:    {per: 10,   counts: [bred, culled, sheared]}
-    trader:     {per: 20,   counts: [trades]}
+    rancher:    {wage-per-day: 1}  # daily wage (was per animal)
+    trader:     {per: 32,   counts: [trades]}
     courier:    {per: 1280, counts: [moved]}
-    guard:      {per-day: 1}
+    guard:      {per-day: 2}
   enchant-orders:
     basic: 1                       # below top level
-    top: 3
-    prized: {price: 5, list: [mending, silk_touch, fortune:3, looting:3, unbreaking:3, efficiency:5]}
+    top: 2
+    prized: {price: 3, list: [mending, silk_touch, fortune:3, looting:3, unbreaking:3, efficiency:5]}
 citizens:
   max-per-kingdom: 10
   invite-cost: {BREAD: 16}

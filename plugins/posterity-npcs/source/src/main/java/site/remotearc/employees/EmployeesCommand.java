@@ -664,14 +664,16 @@ final class EmployeesCommand implements TabExecutor {
 
     // ── hiring ────────────────────────────────────────────────────────────
 
-    /** "1 coin = 20 logs cut", or for farmers and ranchers "3 coins a day (daily wage)". */
+    /** "1 coin = 64 logs cut", or for farmers and ranchers "1 coin a Minecraft day (daily wage...)". */
     private String priceText(JobType t) {
         if (plugin.npcba() == null) return "Priced by the NPCBA";
         var g = plugin.npcba().guild();
         if (site.remotearc.employees.npcba.Guild.wageJob(t)) {
-            return site.remotearc.employees.npcba.Guild.fmt(g.wagePerDay(t)) + " coins a Minecraft day (daily wage, up to " + g.maxDays() + " days)";
+            return site.remotearc.employees.npcba.Guild.coinsText(g.wagePerDay(t)) + " a Minecraft day (daily wage, up to " + g.maxDays() + " days)";
         }
-        return "1 coin = " + site.remotearc.employees.npcba.Guild.fmt(g.unitsPerCoin(t)) + " " + site.remotearc.employees.npcba.Guild.unit(t);
+        String note = g.priceNote(t);
+        return "1 coin = " + site.remotearc.employees.npcba.Guild.fmt(g.unitsPerCoin(t)) + " " + site.remotearc.employees.npcba.Guild.unit(t)
+                + (note.isEmpty() ? "" : " (" + note + ")");
     }
 
     private void jobs(CommandSender s) {

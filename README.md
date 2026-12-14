@@ -59,7 +59,7 @@ picked up by mobs. 1 coin = 1 diamond.
 
 **Bank.** `/npcba deposit` (survival only) mints coins from diamonds (1), diamond blocks (9),
 ancient debris (2), netherite scrap (2), netherite ingots (8) and echo shards (2); renamed items
-are refused. Up to 100 coins a week per player. Everyone gets 10 starter coins on first join.
+are refused. Up to 500 coins a week per player. Everyone gets 10 starter coins on first join.
 Anything a worker leaves behind, and every refund, goes to your **mailbox** (`/npcba mailbox`).
 
 **Guild.** The NPCBA keeps a roster of named workers (twice the players active in the last 14
@@ -73,16 +73,16 @@ coins come back to your mailbox.
 
 | Job | One coin buys |
 |---|---|
-| Lumberjack | 20 logs cut |
-| Farmer | daily wage: 3 coins per Minecraft day on duty (up to 14 days a contract) |
-| Miner | 10 ores mined |
-| Quarry | 50 blocks dug |
+| Lumberjack | 64 logs cut |
+| Farmer | daily wage: 1 coin per Minecraft day on duty (up to 14 days a contract) |
+| Miner | 64 ore blocks of coal, copper, redstone, lapis or quartz; 32 of iron or gold; 16 of emerald |
+| Quarry | 256 blocks dug |
 | Builder | 100 blocks placed |
 | Smelter | 320 items smelted |
-| Rancher | daily wage: 3 coins per Minecraft day on duty (up to 14 days a contract) |
-| Trader | 20 trades (plus enchantment orders: 1 / 3 top level / 5 prized, charged only on success) |
+| Rancher | daily wage: 1 coin per Minecraft day on duty (up to 14 days a contract) |
+| Trader | 32 trades (plus enchantment orders: 1 / 2 top level / 3 prized, charged only on success) |
 | Courier | 1280 items carried |
-| Bodyguard | 1 Minecraft day on duty |
+| Bodyguard | 2 Minecraft days on duty |
 
 Workers don't eat or need a house (they sleep on a bedroll at work), never mine diamond ore or
 ancient debris, never pick up coins or bank materials, and never work within 150 blocks of another

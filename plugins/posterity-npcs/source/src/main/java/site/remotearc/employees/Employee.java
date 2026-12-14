@@ -385,6 +385,8 @@ public final class Employee {
         public long cropsHarvested;
         public long blocksMined;
         public long oresMined;
+        /** Ores counted at the NPCBA miner's price: iron or gold is 2 of them, emerald 4 (npcba.miner-ores). */
+        public double oreValue;
         public long blocksPlaced;
         public long itemsSmelted;
         public long animalsBred;

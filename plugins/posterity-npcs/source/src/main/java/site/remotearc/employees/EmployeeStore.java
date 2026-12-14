@@ -152,6 +152,7 @@ final class EmployeeStore {
             e.stats.cropsHarvested = st.getLong("crops-harvested");
             e.stats.blocksMined = st.getLong("blocks-mined");
             e.stats.oresMined = st.getLong("ores-mined");
+            e.stats.oreValue = st.contains("ore-value") ? st.getDouble("ore-value") : e.stats.oresMined;   // saved before it existed: 1 each
             e.stats.blocksPlaced = st.getLong("blocks-placed");
             e.stats.itemsSmelted = st.getLong("items-smelted");
             e.stats.animalsBred = st.getLong("animals-bred");
@@ -340,6 +341,7 @@ final class EmployeeStore {
             st.set("crops-harvested", e.stats.cropsHarvested);
             st.set("blocks-mined", e.stats.blocksMined);
             st.set("ores-mined", e.stats.oresMined);
+            st.set("ore-value", e.stats.oreValue);
             st.set("blocks-placed", e.stats.blocksPlaced);
             st.set("items-smelted", e.stats.itemsSmelted);
             st.set("animals-bred", e.stats.animalsBred);

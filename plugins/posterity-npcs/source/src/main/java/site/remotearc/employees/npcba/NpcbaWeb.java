@@ -133,6 +133,7 @@ public final class NpcbaWeb {
             e.addProperty("description", j.description());
             e.addProperty("unit", Guild.unit(j));
             e.addProperty("unitsPerCoin", g.unitsPerCoin(j));
+            e.addProperty("note", g.priceNote(j));
             if (Guild.wageJob(j)) {
                 e.addProperty("daily", true);
                 e.addProperty("wage", g.wagePerDay(j));

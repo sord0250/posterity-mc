@@ -319,8 +319,9 @@
     jobs = await call('jobs');
     $('jobs').innerHTML = jobs.jobs.map(j => {
       const [ico, col] = look(j.key);
-      const perDay = j.daily ? j.wage : j.unit.includes('days') ? 1 / j.unitsPerCoin : 0;
-      const price = perDay ? `${fmt(perDay)} coin${perDay === 1 ? '' : 's'} a day` : `1 coin = ${fmt(j.unitsPerCoin)} ${esc(j.unit)}`;
+      const perDay = j.daily ? j.wage : 0;
+      const price = perDay ? `${fmt(perDay)} coin${perDay === 1 ? '' : 's'} a day`
+        : `1 coin = ${fmt(j.unitsPerCoin)} ${esc(j.unit)}${j.note ? `<br><small class="dim">${esc(j.note)}</small>` : ''}`;
       const avail = j.free ? `<span class="badge free">${j.free} free</span>`
         : `<span class="badge busy">${j.queue ? `Busy · ${j.queue} queued` : 'Busy · you\'d be next'}</span>`;
       return `<button class="job${pick === j.key ? ' on' : ''}" data-job="${j.key}" style="--c:${col}">
@@ -393,7 +394,7 @@
       let extra = '';
       if (c.job === 'trader' && c.state === 'active') {
         extra = `<div class="row"><span class="dim">📚 Order a book:</span><input id="en-${c.id}" placeholder="mending" size="12"><input id="lv-${c.id}" type="number" min="1" max="5" value="1" style="width:64px">
-          <button class="alt" data-order="${c.id}">Order</button></div><div class="dim" style="margin-top:4px">1 coin · top level 3 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 5 · paid only when bought</div>`
+          <button class="alt" data-order="${c.id}">Order</button></div><div class="dim" style="margin-top:4px">1 coin · top level 2 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 3 · paid only when bought</div>`
           + (c.orders.length ? `<div class="dim">Waiting for: ${c.orders.map(esc).join(', ')}</div>` : '');
       }
       return `<div class="panel contract"><div class="head"><div class="ico" style="box-shadow:inset 0 0 0 1px ${col}">${ico}</div>
