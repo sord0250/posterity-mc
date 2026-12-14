@@ -11,6 +11,13 @@ pinned downloads in `versions.env`:
 | WorldEdit | 7.4.6 | Builders read schematics with it; NPC starter houses need it |
 | Simple Voice Chat | 2.6.25 | Proximity voice. Players install the client mod (Fabric/NeoForge) to talk |
 | Chunky | 1.5.66 | Pre-generates the world |
+| SmartShulkers | 1.2.0 | Shulker boxes that pick up (Smart Shulker: box + book) or delete (Garbage Shulker: box + lava bucket) the items you choose |
+| ShulkerPlus | 2.1.0 | Sneak + right-click the air to open the shulker box in your hand. Built for 26.3 only: update it whenever Paper changes version |
+| BetterMending | 3.1.0 | Sneak + right-click with a Mending item to repair it with XP (`/btm toggle` turns it off for you) |
+
+At startup SmartShulkers warns `VAULT NOT FOUND OR NO ECONOMY PLUGIN INSTALLED`: that's expected, it only
+means its Sell Shulker is off. The settings Posterity gives the extra plugins (no Sell Shulker, no
+click-the-air filter shortcut, ShulkerPlus in English) are written once by `plugin-configs.sh`.
 
 There's no Vault or economy plugin: NPCs work for food and a home. The NPC limits are 2 per
 player and 6 per kingdom.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test: builds both plugins, starts a real Paper server (the version in
-# versions.env, with WorldEdit) on a throwaway flat world with nobody online,
+# versions.env, with WorldEdit and the other plugins the real server has) on a throwaway flat world with nobody online,
 # runs a set of console commands, and fails if either plugin didn't start
 # cleanly or anything of ours threw an error.
 #
@@ -71,6 +71,9 @@ fetch() { # url algo hash dest
 }
 fetch "$PAPER_URL" 256 "$PAPER_SHA256" "$CACHE/paper.jar"
 fetch "$WORLDEDIT_URL" 512 "$WORLDEDIT_SHA512" "$CACHE/worldedit.jar"
+fetch "$BETTERMENDING_URL" 512 "$BETTERMENDING_SHA512" "$CACHE/bettermending.jar"
+fetch "$SMARTSHULKERS_URL" 512 "$SMARTSHULKERS_SHA512" "$CACHE/smartshulkers.jar"
+fetch "$SHULKERPLUS_URL" 512 "$SHULKERPLUS_SHA512" "$CACHE/shulkerplus.jar"
 
 # ── 3. a fresh test server ────────────────────────────────────────────────────
 # Paper's own downloads (libraries, the Mojang jar) stay between runs in $CACHE/run;
@@ -82,6 +85,10 @@ mkdir -p "$RUN/plugins"
 cp "$NPCS_JAR" "$RUN/plugins/ArcEmployees.jar"
 cp "$KD_JAR" "$RUN/plugins/PosterityKingdoms.jar"
 cp "$CACHE/worldedit.jar" "$RUN/plugins/worldedit.jar"
+cp "$CACHE/bettermending.jar" "$RUN/plugins/BetterMending-smoke.jar"
+cp "$CACHE/smartshulkers.jar" "$RUN/plugins/SmartShulkers-smoke.jar"
+cp "$CACHE/shulkerplus.jar" "$RUN/plugins/ShulkerPlus-smoke.jar"
+"$HERE/plugin-configs.sh" "$RUN/plugins"
 echo "eula=true" > "$RUN/eula.txt"
 cat > "$RUN/server.properties" <<EOF
 level-name=smoke
@@ -174,6 +181,11 @@ check "A plugin shut itself down while the server was running:" "Disabling (ArcE
 check "A command threw an exception:" "Unhandled exception executing (command|'?/?(kingdom|employees|npcba|sort|trades|guide|map))" "$OUT"
 check "Errors from our plugins:" "(ERROR|SEVERE)\]: \[(ArcEmployees|PosterityKingdoms)\]" "$OUT"
 check "Stack traces through our code:" "at site\.remotearc\." "$OUT"
+for pl in BetterMending SmartShulkers ShulkerPlus; do
+  grep -qE "\[$pl\] Enabling $pl" "$OUT" || echo "$pl was never enabled" >> "$PROBLEMS"
+done
+check "Another plugin failed to load or start:" "(Could not load '.*(BetterMending|SmartShulkers|ShulkerPlus)|Error occurred while enabling (BetterMending|SmartShulkers|ShulkerPlus))" "$OUT"
+check "Another plugin shut itself down while the server was running:" "Disabling (BetterMending|SmartShulkers|ShulkerPlus)" "$BEFORE_STOP"
 check "Plugin errors while shutting down:" "Error occurred while disabling (ArcEmployees|PosterityKingdoms)" "$OUT"
 
 if [ -s "$PROBLEMS" ]; then

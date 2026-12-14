@@ -289,6 +289,34 @@ One job with two modes: **follows you** (bodyguard) or **stays at its post** (gu
 
 ---
 
+## 8b. BetterMending
+
+- [ ] Get a damaged pickaxe with **Mending** and some XP (`/xp add @s 5 levels`). Sneak and right-click
+      the air with it: it repairs, your XP goes down, green particles and a sound.
+- [ ] `/btm toggle` turns it off for you (sneak + right-click does nothing), `/btm toggle` again turns it back on.
+
+---
+
+## 8c. Shulker boxes (ShulkerPlus and SmartShulkers)
+
+- [ ] **Open from your hand:** hold a shulker box with things in it, sneak and right-click the air. It opens
+      without placing it. Move things in and out, close it, place it: what you changed is in it.
+- [ ] **Smart Shulker:** put a shulker box and a **book** in a crafting grid: you get a *SmartShulker*.
+      With cobblestone on your cursor, left-click the Smart Shulker in your inventory: its lore lists
+      Cobblestone. Drop some cobblestone and walk over it: it goes into the box ("Picked up ..." over the hotbar).
+- [ ] **Garbage Shulker:** shulker box + **lava bucket**. Left-click it with dirt on the cursor, then walk over
+      dirt: the dirt disappears.
+- [ ] **No Sell Shulker:** shulker box + emerald makes nothing (it needs an economy plugin we don't have).
+- [ ] **Nothing lost while it's open:** open the Smart Shulker from your hand (sneak + right-click the air)
+      and walk over cobblestone: you **don't** pick it up and it says "Close your Smart Shulker to pick items up".
+      Close it and walk over again: now it goes into the box.
+- [ ] **No clash with BetterMending:** Smart Shulker in your off hand, damaged Mending pickaxe in your main
+      hand, sneak and right-click the air: the pickaxe repairs and the Smart Shulker's filter doesn't change.
+- [ ] Messages from ShulkerPlus are in English (e.g. try opening a stack of 2 shulker boxes on Purpur; on
+      Paper, open one while another is already open).
+
+---
+
 ## 9. Voice chat (Fabric + the mod, see section 0)
 
 - [ ] Join, press **V**: the voice chat menu opens and shows it's connected.

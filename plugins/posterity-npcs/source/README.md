@@ -730,7 +730,7 @@ under the roof (the underside of the roof block; the floor again for none). The 
   game's own way (if nobody has traded with it yet), rather than claiming one farther off. The job
   block is the stall's job (`add librarian`, `job <stall> librarian`), or the villager's own job;
 - **rerolls trades:** `/emp stalls <trader> want <stall> mending` (or `protection 4`, `emerald`...) until
-  one sells it (up to 400 tries), then it tells you. Trade once to lock it in. `reroll <stall>` once now.
+  one sells it, then it tells you. Trade once to lock it in. `reroll <stall>` once now.
 
 `/emp stalls <trader> move [radius]`, then click a spot: it walks the villagers within that many blocks
 of you (8 by default; not named ones or ones in stalls) there, one at a time, pulling one along only if

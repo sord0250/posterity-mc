@@ -119,6 +119,7 @@ public final class ArcEmployees extends JavaPlugin {
         studio.load();
         getServer().getPluginManager().registerEvents(studio, this);
         getServer().getPluginManager().registerEvents(new EmployeeListener(this), this);
+        getServer().getPluginManager().registerEvents(new ShulkerGuard(), this);
         villagerHiring = new VillagerHiring(this);
         villagerHiring.start();
         getServer().getPluginManager().registerEvents(villagerHiring, this);

@@ -15,7 +15,7 @@ matters if you turn on the optional merchant market.
 error from our code (GitHub runs it on every push too).
 
 **Setting up a server:** see [`server/README.md`](server/README.md). One script installs everything
-on a fresh Ubuntu VM (Paper, both plugins, WorldEdit, Simple Voice Chat, Chunky, a systemd service
+on a fresh Ubuntu VM (Paper, both plugins, WorldEdit, Simple Voice Chat, Chunky, BetterMending, SmartShulkers, ShulkerPlus, a systemd service
 and nightly backups), and the same script can build a creative test server for your own computer.
 
 ## Posterity Kingdoms

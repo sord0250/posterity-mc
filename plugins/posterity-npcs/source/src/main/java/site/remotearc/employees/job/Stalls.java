@@ -37,9 +37,6 @@ public final class Stalls {
 
     /** How far from a stall it looks for villagers to bring. */
     private static final int RANGE = 48;
-    /** Rerolls before giving up on a stall's wanted trade. */
-    private static final int MAX_TRIES = 400;
-
     /** Villagers it couldn't get to, and until when it leaves them be (so it doesn't keep trying the same walled-in one). */
     private static final Map<UUID, Long> UNREACHABLE = new HashMap<>();
 
@@ -209,11 +206,7 @@ public final class Stalls {
                 }
             }
             if (st.want != null && fresh && v.getProfession() != Villager.Profession.NONE && !offers(v, st.want)) {
-                int tries = TRIES.getOrDefault(st.stand.key(), 0);
-                if (tries >= MAX_TRIES) {
-                    idle.accept("Gave up rerolling stall " + (i + 1) + " for " + st.want + " after " + MAX_TRIES + " tries");
-                    continue;
-                }
+                // No cap: it keeps rerolling until the trade turns up or the owner changes the stall's want.
                 return new StallTask(st, v, i + 1, true);
             }
             if (st.want != null && offers(v, st.want) && w.plugin().npcba() != null && w.plugin().npcba().isOrder(w.e, st.want)) {
