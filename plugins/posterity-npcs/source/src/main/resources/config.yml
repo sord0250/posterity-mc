@@ -10,6 +10,9 @@ npcba:
   weekly-limit: 500
   # Coins every player gets once, the first time they join.
   starter-coins: 10
+  # The smallest contract, in coins. It's also the least a contract costs once
+  # its worker has come out, so hiring and cancelling straight away isn't free.
+  min-contract: 1
   # Contracts one player can have at once (queued ones count).
   contracts-per-player: 2
   # A contract whose owner hasn't been online for this many days ends,

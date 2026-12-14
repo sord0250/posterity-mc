@@ -130,13 +130,12 @@ public final class Guild {
          * minimum (a call-out fee: starting and cancelling straight away isn't free).
          */
         public double charged(Guild g) {
-            double floor = state == State.ACTIVE ? Math.min(paid, MIN_COINS) : 0;
+            double floor = state == State.ACTIVE ? Math.min(paid, g.minCoins()) : 0;
             return Math.min(paid, Math.max(floor, used(g)));
         }
     }
 
     private static final long DAY = 24L * 3600 * 1000;
-    static final int MIN_COINS = 2;
     private static final int RULE_RADIUS = 150;
 
     private final Npcba npcba;
@@ -247,6 +246,11 @@ public final class Guild {
         return String.join(", ", parts);
     }
 
+    /** The smallest contract, in coins, and the least a contract costs once its worker has come out ({@code npcba.min-contract}, 1). */
+    public int minCoins() {
+        return Math.max(1, plugin.getConfig().getInt("npcba.min-contract", 1));
+    }
+
     /** "1 coin", "1.5 coins". */
     public static String coinsText(double coins) {
         return fmt(coins) + (Math.abs(coins - 1) < 1e-9 ? " coin" : " coins");
@@ -301,7 +305,7 @@ public final class Guild {
 
     /** Coins for {@code units} of work (rounded up), at least the minimum. */
     public int priceOf(JobType job, double units) {
-        return Math.max(MIN_COINS, (int) Math.ceil(units / unitsPerCoin(job) - 1e-9));
+        return Math.max(minCoins(), (int) Math.ceil(units / unitsPerCoin(job) - 1e-9));
     }
 
     // ── the roster ────────────────────────────────────────────────────────

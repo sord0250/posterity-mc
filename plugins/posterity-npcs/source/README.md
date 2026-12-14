@@ -78,7 +78,7 @@ itself. Everyone works at the speed of a survival player with the same tool.
 - **Roster.** The guild has twice as many workers as players active in the last 14 days (10 to 40,
   `npcba.roster`), at least one per job, the rest following what was hired most. Spare workers
   retrain into the jobs people are queueing for. `/npcba roster` lists them.
-- **Contracts.** Paid up front; at least 2 coins. Up to 2 per player (`npcba.contracts-per-player`).
+- **Contracts.** Paid up front; at least 1 coin (`npcba.min-contract`), which is also kept if you cancel once the worker has come out. Up to 2 per player (`npcba.contracts-per-player`).
   No free worker of that job? You join its queue and get a [Start here] message when one is free.
   Coins are drawn as the work gets done (every 5 seconds); the contract ends when it's used up, when
   you cancel it (`/npcba cancel <worker>`, or End contract on its card), or when you haven't been

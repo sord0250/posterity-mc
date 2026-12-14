@@ -160,7 +160,7 @@ public final class NpcbaWeb {
         }
         o.add("daySizes", days);
         o.addProperty("maxDays", g.maxDays());
-        o.addProperty("minCoins", Guild.MIN_COINS);
+        o.addProperty("minCoins", g.minCoins());
         JsonArray bps = new JsonArray();
         for (String name : npcba.plugin().blueprints().list()) {
             Integer blocks = blueprintBlocks.get(name);

@@ -281,7 +281,7 @@ already gathered, so collecting the materials, which is most of a build, is stil
    - Units change with the job: logs, crops, ores, blocks, items, trades, days.
    - **Builders** get one card per uploaded blueprint instead ("Tower: 4,210 blocks, up to 43 coins").
      You pay only for blocks actually placed, and any block already in place is refunded at the end.
-   - The **minimum contract is 2 coins.**
+   - The **minimum contract is 2 coins.** (Now 1, `npcba.min-contract`, since prices were cut.)
 3. **Pick a worker** of that job, or take the first free one. If none are free, the button says **Join
    the queue**.
 4. **Pay.** The coins are taken from your inventory and **held by the bank** for this contract.
@@ -616,7 +616,7 @@ npcba:
   weekly-new-coins: 500            # deposits + quests (was 100)
   starter-coins: 10
   max-contracts-per-player: 2
-  min-contract: 2
+  min-contract: 1                  # was 2
   size-cards: [10, 25, 50]         # Small, Medium, Large (coins)
   abandon-after-days: 7
   keep-away-from-other-cores: 150

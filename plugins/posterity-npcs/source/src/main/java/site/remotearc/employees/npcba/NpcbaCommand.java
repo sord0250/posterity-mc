@@ -148,8 +148,8 @@ public final class NpcbaCommand implements TabExecutor {
             return;
         }
         int coins = SIZES.containsKey(size) ? SIZES.get(size) : parse(size);
-        if (coins < Guild.MIN_COINS) {
-            Msg.error(p, "At least " + Guild.MIN_COINS + " coins.");
+        if (coins < g.minCoins()) {
+            Msg.error(p, "At least " + Coins.text(g.minCoins()) + ".");
             return;
         }
         double units = coins * g.unitsPerCoin(job);
