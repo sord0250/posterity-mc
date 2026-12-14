@@ -11,6 +11,7 @@ pinned downloads in `versions.env`:
 | WorldEdit | 7.4.6 | Builders read schematics with it; NPC starter houses need it |
 | Simple Voice Chat | 2.6.25 | Proximity voice. Players install the client mod (Fabric/NeoForge) to talk |
 | Chunky | 1.5.66 | Pre-generates the world |
+| BetterMending | 3.1.0 | Sneak + right-click with a Mending item to repair it with XP (`/btm toggle` turns it off for you) |
 
 There's no Vault or economy plugin: NPCs work for food and a home. The NPC limits are 2 per
 player and 6 per kingdom.

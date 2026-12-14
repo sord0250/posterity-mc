@@ -286,6 +286,14 @@ One job with two modes: **follows you** (bodyguard) or **stays at its post** (gu
 
 ---
 
+## 8b. BetterMending
+
+- [ ] Get a damaged pickaxe with **Mending** and some XP (`/xp add @s 5 levels`). Sneak and right-click
+      the air with it: it repairs, your XP goes down, green particles and a sound.
+- [ ] `/btm toggle` turns it off for you (sneak + right-click does nothing), `/btm toggle` again turns it back on.
+
+---
+
 ## 9. Voice chat (Fabric + the mod, see section 0)
 
 - [ ] Join, press **V**: the voice chat menu opens and shows it's connected.

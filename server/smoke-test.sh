@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Smoke test: builds both plugins, starts a real Paper server (the version in
-# versions.env, with WorldEdit) on a throwaway flat world with nobody online,
+# versions.env, with WorldEdit and BetterMending) on a throwaway flat world with nobody online,
 # runs a set of console commands, and fails if either plugin didn't start
 # cleanly or anything of ours threw an error.
 #
@@ -71,6 +71,7 @@ fetch() { # url algo hash dest
 }
 fetch "$PAPER_URL" 256 "$PAPER_SHA256" "$CACHE/paper.jar"
 fetch "$WORLDEDIT_URL" 512 "$WORLDEDIT_SHA512" "$CACHE/worldedit.jar"
+fetch "$BETTERMENDING_URL" 512 "$BETTERMENDING_SHA512" "$CACHE/bettermending.jar"
 
 # ── 3. a fresh test server ────────────────────────────────────────────────────
 # Paper's own downloads (libraries, the Mojang jar) stay between runs in $CACHE/run;
@@ -82,6 +83,7 @@ mkdir -p "$RUN/plugins"
 cp "$NPCS_JAR" "$RUN/plugins/ArcEmployees.jar"
 cp "$KD_JAR" "$RUN/plugins/PosterityKingdoms.jar"
 cp "$CACHE/worldedit.jar" "$RUN/plugins/worldedit.jar"
+cp "$CACHE/bettermending.jar" "$RUN/plugins/bettermending.jar"
 echo "eula=true" > "$RUN/eula.txt"
 cat > "$RUN/server.properties" <<EOF
 level-name=smoke
@@ -174,6 +176,8 @@ check "A plugin shut itself down while the server was running:" "Disabling (ArcE
 check "A command threw an exception:" "Unhandled exception executing (command|'?/?(kingdom|employees|npcba|sort|trades|guide|map))" "$OUT"
 check "Errors from our plugins:" "(ERROR|SEVERE)\]: \[(ArcEmployees|PosterityKingdoms)\]" "$OUT"
 check "Stack traces through our code:" "at site\.remotearc\." "$OUT"
+grep -qE '\[BetterMending\] Enabling BetterMending' "$OUT" || echo "BetterMending was never enabled" >> "$PROBLEMS"
+check "BetterMending failed to load or start:" "(Could not load '.*[Bb]etter[Mm]ending|Error occurred while enabling BetterMending)" "$OUT"
 check "Plugin errors while shutting down:" "Error occurred while disabling (ArcEmployees|PosterityKingdoms)" "$OUT"
 
 if [ -s "$PROBLEMS" ]; then

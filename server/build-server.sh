@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assembles a ready-to-run Posterity server folder: Paper, our two plugins
-# (built from this repo), WorldEdit, Simple Voice Chat and Chunky, with
+# (built from this repo), WorldEdit, Simple Voice Chat, Chunky and BetterMending, with
 # Posterity's settings.
 #
 #   server/build-server.sh --mode production --dir /opt/minecraft/server --address mc.example.com
@@ -96,6 +96,7 @@ fetch "$PAPER_URL" 256 "$PAPER_SHA256" "$DIR/paper.jar"
 replace_plugin worldedit- "$WORLDEDIT_URL" "$WORLDEDIT_SHA512" "$(basename "$WORLDEDIT_URL")"
 replace_plugin voicechat- "$VOICECHAT_URL" "$VOICECHAT_SHA512" "$(basename "$VOICECHAT_URL")"
 replace_plugin Chunky- "$CHUNKY_URL" "$CHUNKY_SHA512" "$(basename "$CHUNKY_URL")"
+replace_plugin BetterMending- "$BETTERMENDING_URL" "$BETTERMENDING_SHA512" "$(basename "$BETTERMENDING_URL")"
 
 # ── 3. settings (only written the first time) ────────────────────────────────
 if [ ! -f "$DIR/server.properties" ]; then
