@@ -560,6 +560,10 @@ can't place planned blocks for real.
   them), and each one shows up in game and on the page a second later. The link works for 15
   minutes and takes any number of files. Use this for Planet Minecraft, Wormhole and other sites
   where you have to press a download button in the browser: download it, then drop it here.
+  Anyone can upload: what you upload is **yours**, in `blueprints/own/<your uuid>/`, and only your
+  builders see and build it (up to 50; `/emp blueprints remove <name>` deletes one). Admins
+  (`employees.blueprints.download`) add blueprints every player's builders can build with
+  `/emp blueprints upload global [name]`.
 - **From a link:** `/emp blueprints download <link> [name]` (or the **Download** button). Dropbox,
   Google Drive and GitHub share links are turned into file links. A link to a web page is searched
   for a link to a schematic or `.zip`, like a download button's. Sites behind Cloudflare's bot check

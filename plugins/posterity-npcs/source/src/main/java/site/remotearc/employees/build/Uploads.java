@@ -29,9 +29,10 @@ import java.util.concurrent.TimeUnit;
  * Uploading blueprints from a browser. The page is served by this plugin's
  * own web server (web/WebServer, at public-url + "arc/upload/&lt;token&gt;"),
  * or by an outside site set as blueprints.upload-url that drops files in the
- * same folders. A ticket is for one of three things ({@link Kind}): shared
- * blueprints, a house for the NPC Homes catalog (admins), or a player's own
- * NPC house (only they see it).
+ * same folders. A ticket is for one of four things ({@link Kind}): shared
+ * blueprints (admins), a player's own blueprints for their builders (only
+ * they see them), a house for the NPC Homes catalog (admins), or a player's
+ * own NPC house (only they see it).
  *
  * Originally: /employees blueprints upload makes a
  * ticket: a folder plugins/ArcEmployees/uploads/&lt;token&gt;/ with a
@@ -47,7 +48,7 @@ public final class Uploads {
     private static final int MAX_FILES = 20;
 
     /** What an upload is for. */
-    public enum Kind { SHARED, CATALOG, PERSONAL }
+    public enum Kind { SHARED, OWN, CATALOG, PERSONAL }
 
     private record Ticket(String token, UUID player, String wantedName, long expires, File dir, Kind kind) {}
 
@@ -233,9 +234,20 @@ public final class Uploads {
     /** Off the main thread: files each upload, then reports back on the main thread. */
     private void take(Ticket t, List<File> files) {
         List<String[]> stored = new ArrayList<>();   // {uploaded name, saved name or null, error}
+        Blueprints bps = plugin.blueprints();
         for (File f : files) {
             try {
-                for (String saved : plugin.blueprints().store(f, f.getName(), t.kind == Kind.SHARED ? t.wantedName : null)) {
+                if (t.kind == Kind.OWN) {
+                    if (bps.listOwn(t.player).size() >= Blueprints.MAX_OWN) {
+                        if (!f.delete()) f.deleteOnExit();
+                        throw new IOException("you already have " + Blueprints.MAX_OWN + " blueprints of your own; remove one with /employees blueprints remove <name>");
+                    }
+                    for (String saved : bps.store(f, f.getName(), t.wantedName, bps.ownDir(t.player))) {
+                        stored.add(new String[]{f.getName(), Blueprints.ownName(t.player, saved), null});
+                    }
+                    continue;
+                }
+                for (String saved : bps.store(f, f.getName(), t.kind == Kind.SHARED ? t.wantedName : null)) {
                     stored.add(new String[]{f.getName(), saved, null});
                 }
             } catch (IOException | RuntimeException ex) {
@@ -250,7 +262,7 @@ public final class Uploads {
                 if (s[1] == null) {
                     Msg.error(to, "Upload " + s[0] + " failed: <reason>", Msg.p("reason", s[2]));
                     report(t, s[0], false, "Not saved: " + s[2]);
-                } else if (t.kind == Kind.SHARED) {
+                } else if (t.kind == Kind.SHARED || t.kind == Kind.OWN) {
                     plugin.blueprints().verify(to, s[1], (ok, line) -> report(t, s[0], ok, line));
                 } else {
                     house(t, to, s[0], s[1]);

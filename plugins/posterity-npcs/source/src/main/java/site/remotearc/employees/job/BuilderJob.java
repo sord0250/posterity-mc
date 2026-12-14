@@ -100,11 +100,11 @@ final class BuilderJob implements Job {
         if (o.finished && o.repair && o.started && w.world().getName().equals(o.world)) {
             if (o.plan == null) {
                 load(w, o);
-                idle = o.loadError != null ? "Can't load " + o.blueprint + ": " + o.loadError : "Reading blueprint " + o.blueprint;
+                idle = o.loadError != null ? "Can't load " + o.label() + ": " + o.loadError : "Reading blueprint " + o.label();
                 return null;
             }
             if (w.now() < nextRepair) {
-                idle = "Looking after " + o.blueprint + " (repairs what goes missing)";
+                idle = "Looking after " + o.label() + " (repairs what goes missing)";
                 return null;
             }
             nextRepair = w.now() + 20L * w.settings().repairCheckSeconds;
@@ -117,20 +117,20 @@ final class BuilderJob implements Job {
             passes = 3;   // one look over the build, not the extra checking passes of a new build
         }
         if (o.finished) {
-            idle = "Finished building " + o.blueprint;
+            idle = "Finished building " + o.label();
             return null;
         }
         if (o.plan == null) {
             load(w, o);
-            idle = o.loadError != null ? "Can't load " + o.blueprint + ": " + o.loadError : "Reading blueprint " + o.blueprint;
+            idle = o.loadError != null ? "Can't load " + o.label() + ": " + o.loadError : "Reading blueprint " + o.label();
             return null;
         }
         if (!o.started) {
-            idle = "Ready to build " + o.blueprint + ": /employees build " + w.e.name + " start";
+            idle = "Ready to build " + o.label() + ": /employees build " + w.e.name + " start";
             return null;
         }
         if (o.finished) {
-            idle = "Finished building " + o.blueprint;
+            idle = "Finished building " + o.label();
             return null;
         }
         World world = w.world();
@@ -195,7 +195,7 @@ final class BuilderJob implements Job {
             // Repairs never wait for materials: what's missing is tried again next time.
             int n = missing.values().stream().mapToInt(Integer::intValue).sum();
             w.plugin().manager().events().add(w.e.owner, w.e.name, "Couldn't put back " + n + " block" + (n == 1 ? "" : "s")
-                    + " of " + o.blueprint + ": no " + missingText(3) + " in storage", true);
+                    + " of " + o.label() + ": no " + missingText(3) + " in storage", true);
             missing.clear();
         }
         if (!missing.isEmpty() && !repairing) {
@@ -266,9 +266,9 @@ final class BuilderJob implements Job {
             repairing = false;
             if (repaired > 0) {
                 w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " repaired " + repaired + " block" + (repaired == 1 ? "" : "s")
-                        + " of " + o.blueprint + ".", false);
+                        + " of " + o.label() + ".", false);
             }
-            idle = "Looking after " + o.blueprint + " (repairs what goes missing)";
+            idle = "Looking after " + o.label() + " (repairs what goes missing)";
             return null;
         }
         int left = givenUp.size() + unreachedThisPass;
@@ -276,12 +276,12 @@ final class BuilderJob implements Job {
         String shortText = fillShort.isEmpty() ? "" : " <yellow>Its containers came up short of " + shortText(4)
                 + ": there weren't enough in storage. Top them up by hand.";
         fillShort.clear();
-        w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " finished building " + o.blueprint
+        w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " finished building " + o.label()
                 + (left > 0 ? "<yellow>, except " + left + " blocks it couldn't reach or place" : "") + "."
                 + shortText
                 + (refund > 0 ? " <gray>The bought materials it didn't need were refunded: <white>"
                     + site.remotearc.employees.util.Msg.money(refund) + "</white>." : ""), true);
-        idle = "Finished building " + o.blueprint;
+        idle = "Finished building " + o.label();
         return null;
     }
 
@@ -323,7 +323,7 @@ final class BuilderJob implements Job {
                     craftTries.remove(m);
                     for (Crafting.Step st : plan.steps()) craftKeep.add(st.result());
                     crafted = true;
-                    return new CraftTask(plan.steps(), "for " + o.blueprint);
+                    return new CraftTask(plan.steps(), "for " + o.label());
                 }
             }
             craftTries.merge(m, 1, Integer::sum);
@@ -393,7 +393,7 @@ final class BuilderJob implements Job {
      */
     private Task dismantle(Worker w, BuildOrder o, World world) {
         if (w.backpackFull()) {
-            idle = "Taking down " + o.blueprint + ": backpack full, dropping it off first";
+            idle = "Taking down " + o.label() + ": backpack full, dropping it off first";
             return null;
         }
         for (int guard = 0; guard < 8 && o.layer < o.plan.sy; guard++) {
@@ -416,10 +416,10 @@ final class BuilderJob implements Job {
         }
         w.e.build = null;
         w.plugin().manager().markDirty();
-        w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " took down " + o.blueprint + (taken > 0 ? " (" + taken + " blocks)" : "")
+        w.plugin().manager().notifyOwner(w.e, "<green>" + w.e.name + " took down " + o.label() + (taken > 0 ? " (" + taken + " blocks)" : "")
                 + ". The blocks go back to " + (w.e.storage.kind() == site.remotearc.employees.storage.StorageTarget.Kind.NONE
                     ? "its backpack." : w.e.storage.describe() + "."), true);
-        idle = "Took down " + o.blueprint;
+        idle = "Took down " + o.label();
         return null;
     }
 
@@ -1141,9 +1141,9 @@ final class BuilderJob implements Job {
         public String status(Worker w) {
             BuildOrder o = w.e.build;
             if (o == null || o.plan == null) return "Building";
-            if (repairing) return "Repairing " + o.blueprint;
-            if (o.dismantle) return "Taking down " + o.blueprint + " (layer " + (o.plan.sy - o.layer) + ")";
-            return "Building " + o.blueprint + " (layer " + (o.layer + 1) + " of " + o.plan.sy + ")";
+            if (repairing) return "Repairing " + o.label();
+            if (o.dismantle) return "Taking down " + o.label() + " (layer " + (o.plan.sy - o.layer) + ")";
+            return "Building " + o.label() + " (layer " + (o.layer + 1) + " of " + o.plan.sy + ")";
         }
     }
 
@@ -1319,7 +1319,7 @@ final class BuilderJob implements Job {
     @Override
     public String detail(Worker w) {
         BuildOrder o = w.e.build;
-        return o == null ? null : o.blueprint + ": " + progress(w);
+        return o == null ? null : o.label() + ": " + progress(w);
     }
 
     /** A short progress line for the menu and /employees build. */

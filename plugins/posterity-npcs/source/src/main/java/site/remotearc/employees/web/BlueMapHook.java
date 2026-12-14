@@ -122,11 +122,11 @@ public final class BlueMapHook {
                 String link = web.publicUrl() + "arc/editor#" + w.getName() + ":" + (b.minX() + b.maxX()) / 2 + ":" + (b.minY() + b.maxY()) / 2 + ":" + (b.minZ() + b.maxZ()) / 2
                         + ":" + e.id;
                 ExtrudeMarker m = ExtrudeMarker.builder()
-                        .label(e.name + ": " + o.blueprint)
+                        .label(e.name + ": " + o.label())
                         .shape(Shape.createRect(b.minX(), b.minZ(), b.maxX() + 1, b.maxZ() + 1), b.minY(), b.maxY() + 1)
                         .centerPosition()
                         .lineColor(line).fillColor(fill).lineWidth(2).depthTestEnabled(false)
-                        .detail("<b>" + esc(e.name) + "</b> · " + esc(o.blueprint) + "<br>" + state + " · " + (b.maxX() - b.minX() + 1) + "×" + (b.maxY() - b.minY() + 1)
+                        .detail("<b>" + esc(e.name) + "</b> · " + esc(o.label()) + "<br>" + state + " · " + (b.maxX() - b.minX() + 1) + "×" + (b.maxY() - b.minY() + 1)
                                 + "×" + (b.maxZ() - b.minZ() + 1) + "<br><a href='" + link + "' target='_blank'>Open in the planner</a>")
                         .link(link, true)
                         .build();

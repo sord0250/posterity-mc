@@ -112,7 +112,7 @@ public final class EmployeeCard {
         if (!progress.isEmpty()) lines.add(section("Progress", progress.toArray(String[]::new)));
         lines.add(section("Day", Describe.dayLine(plugin, e)));
         String where = e.job == JobType.BUILDER
-                ? (e.build == null ? "<gray>Builds: <white>nothing yet (pick a blueprint)" : "<gray>Builds: <white>" + Describe.esc(e.build.blueprint))
+                ? (e.build == null ? "<gray>Builds: <white>nothing yet (pick a blueprint)" : "<gray>Builds: <white>" + Describe.esc(e.build.label()))
                 : e.area == null ? "<gold>No work area set." : "<gray>Works: <white>" + e.area.describe();
         lines.add(section("Work", where, "<gray>Delivers to: <white>" + Describe.esc(e.storage.describe())));
         if (!e.isLoaded()) lines.add("<dark_gray>(Not loaded right now: nobody is near and the site isn't kept loaded.)");

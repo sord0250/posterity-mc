@@ -163,7 +163,7 @@ public final class PlanMode implements Listener {
             isNew = false;
         } else {
             if (o != null && o.started && !o.finished && !o.dismantle) {
-                return e.name + " is building " + o.blueprint + ". Cancel that first, or plan with another builder.";
+                return e.name + " is building " + o.label() + ". Cancel that first, or plan with another builder.";
             }
             file = name != null ? name + ".schem" : fileName(e);
             // Never write over an older plan: plan-you-builder-2, -3...
@@ -257,7 +257,7 @@ public final class PlanMode implements Listener {
         BuildOrder o = e.build;
         String c = "/employees build " + e.name;
         Msg.send(p, "<green>Planned " + o.plan.solidCount() + " blocks" + clears(s) + " for " + e.name + ".</green> <gray>Saved as blueprint <white>"
-                + o.blueprint + "</white>, so it can be built elsewhere too.");
+                + o.label() + "</white>, so it can be built elsewhere too.");
         p.sendMessage(Msg.parse((o.started && !o.finished ? "<gray>" + e.name + " carries on with the new plan. " : "<green><click:run_command:'" + c + " start'>[Start building]</click></green> ")
                 + "<aqua><click:run_command:'" + c + " materials'>[Materials]</click></aqua> <gray><click:run_command:'" + c + " plan'>[Keep planning]</click> "
                 + "<click:run_command:'" + c + " preview'>[Preview]</click>"));

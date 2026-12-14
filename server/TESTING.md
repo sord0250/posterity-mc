@@ -212,6 +212,10 @@ cancel a contract to free a slot for the next job.
   `http://localhost:8101/...`), drop a `.schem` file on the page, and it shows up in game. Free
   schematics are on [Planet Minecraft](https://www.planetminecraft.com/projects/tag/schematic/) or
   you can save your own (below).
+- **Your own vs. shared blueprints:** as a non-op player, `/emp blueprints upload` and drop a file:
+  it shows in your Build menu's blueprint list (green, "Yours") and `/emp blueprints`, but not for
+  another player. `/emp blueprints upload global` is refused for them; an op's goes to everyone.
+  `/emp blueprints remove <name>` deletes one of yours.
 - **Build it:** `/emp build <name> <blueprint>`. A preview appears; use rotate / flip / move, check
   `/emp build <name> materials`, then **Start**.
 - [ ] Upload page works  - [ ] It builds bottom-up from the supply chest  - [ ] Missing materials are reported

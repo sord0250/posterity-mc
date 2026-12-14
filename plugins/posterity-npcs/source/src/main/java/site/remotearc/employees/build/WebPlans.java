@@ -63,9 +63,9 @@ public final class WebPlans {
         Map<Long, BlockData> blocks = new HashMap<>();
         String file;
         if (o != null) {
-            if (o.plan == null) return "!" + e.name + " is still reading " + o.blueprint + ". Try again in a moment.";
+            if (o.plan == null) return "!" + e.name + " is still reading " + o.label() + ". Try again in a moment.";
             if (!o.world.equals(world)) return "!" + e.name + "'s build is in " + o.world + ". Send these to another builder, or cancel that build first.";
-            if (o.dismantle) return "!" + e.name + " is taking " + o.blueprint + " down. Wait for that to finish.";
+            if (o.dismantle) return "!" + e.name + " is taking " + o.label() + " down. Wait for that to finish.";
             // The plan as it is, world positions (blocks left out stay out).
             for (int y = 0; y < o.plan.sy; y++) {
                 for (int z = 0; z < o.plan.sz; z++) {

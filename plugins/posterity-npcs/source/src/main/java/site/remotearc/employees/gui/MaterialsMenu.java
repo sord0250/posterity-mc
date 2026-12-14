@@ -31,7 +31,7 @@ public final class MaterialsMenu extends Menu {
     private final Menu back;
 
     MaterialsMenu(ArcEmployees plugin, Employee e, int page, Menu back) {
-        super(plugin, 6, Component.text("Materials: " + (e.build == null ? "" : e.build.blueprint)));
+        super(plugin, 6, Component.text("Materials: " + (e.build == null ? "" : e.build.label())));
         this.e = e;
         this.page = page;
         this.back = back;

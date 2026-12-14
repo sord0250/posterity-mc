@@ -39,7 +39,7 @@ final class ShiftMenu extends Menu {
             return;
         }
         WorkArea b = o.bounds();
-        button(4, icon(Material.COMPASS, "<gold>" + o.blueprint, List.of(
+        button(4, icon(Material.COMPASS, "<gold>" + o.label(), List.of(
                 "<gray>Directions are as you're facing", "<gray>(close this and turn to change it).",
                 "<gray>Corner at <white>" + b.minX() + " " + b.minY() + " " + b.minZ(), "",
                 "<gray>Click: 1 block. Shift-click: 5.")), null);

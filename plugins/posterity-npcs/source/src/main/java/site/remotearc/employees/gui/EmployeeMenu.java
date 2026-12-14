@@ -60,7 +60,7 @@ public final class EmployeeMenu extends Menu {
         boolean builder = e.job == JobType.BUILDER;
         if (builder) {
             b.add(Dialogs.button("<aqua>Build site", e.build == null ? "<gray>None yet: it's wherever you place a blueprint."
-                    : "<gray>Where you placed " + Describe.esc(e.build.blueprint) + ": " + e.area.describe(),
+                    : "<gray>Where you placed " + Describe.esc(e.build.label()) + ": " + e.area.describe(),
                     pl -> { if (e.area != null) AreaPreview.show(plugin, pl, e.area, 400); }));
             if (e.build != null) b.add(Dialogs.button("<aqua>Move the build to me", null, pl -> run(pl, "build " + ref(pl, e) + " move")));
         } else {
@@ -183,7 +183,7 @@ public final class EmployeeMenu extends Menu {
                 if (o == null) hover = "<gray>Nothing to build yet.";
                 else {
                     String detail = e.worker == null ? null : e.worker.detail();
-                    hover = "<gray>Blueprint: <white>" + Describe.esc(o.blueprint) + (detail == null ? "" : "\n<gray>" + Describe.esc(detail));
+                    hover = "<gray>Blueprint: <white>" + Describe.esc(o.label()) + (detail == null ? "" : "\n<gray>" + Describe.esc(detail));
                 }
                 b.add(Dialogs.button("<aqua>Build", hover, pl -> new BuildMenu(plugin, e, this).open(pl)));
             }

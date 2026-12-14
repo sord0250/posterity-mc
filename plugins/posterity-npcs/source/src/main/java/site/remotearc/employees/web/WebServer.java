@@ -568,7 +568,7 @@ public final class WebServer {
             JsonObject p = new JsonObject();
             p.addProperty("builder", e.id.toString());
             p.addProperty("name", e.name);
-            p.addProperty("blueprint", o.blueprint);
+            p.addProperty("blueprint", o.label());
             p.addProperty("status", o.finished ? "finished" : o.started ? "building" : "waiting for Start");
             p.add("bounds", box(o));
             long now = System.currentTimeMillis();

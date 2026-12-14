@@ -37,14 +37,19 @@ final class BlueprintMenu extends Menu {
 
     @Override
     protected void draw() {
-        List<String> names = plugin.blueprints().list(viewer != null && viewer.hasPermission("employees.admin"));
+        // The viewer's own blueprints first (only they see them), then the shared folder.
+        List<String> own = viewer == null ? List.of() : plugin.blueprints().listOwn(viewer.getUniqueId());
+        List<String> names = new java.util.ArrayList<>(own);
+        names.addAll(plugin.blueprints().list(viewer != null && viewer.hasPermission("employees.admin")));
         int from = page * PER_PAGE;
         for (int i = 0; i < PER_PAGE && from + i < names.size(); i++) {
             String file = names.get(from + i);
+            boolean mine = from + i < own.size();
             String n = file.toLowerCase(Locale.ROOT);
-            Material m = n.endsWith(".litematic") ? Material.MAP : n.endsWith(".nbt") ? Material.STRUCTURE_BLOCK : Material.PAPER;
+            Material m = mine ? Material.WRITABLE_BOOK : n.endsWith(".litematic") ? Material.MAP : n.endsWith(".nbt") ? Material.STRUCTURE_BLOCK : Material.PAPER;
             String base = file.contains(".") ? file.substring(0, file.lastIndexOf('.')) : file;
-            button(i, icon(m, "<aqua>" + Describe.esc(base), List.of("<gray>" + Describe.esc(file), "",
+            button(i, icon(m, (mine ? "<green>" : "<aqua>") + Describe.esc(base), List.of("<gray>" + Describe.esc(file),
+                    mine ? "<green>Yours: only your builders see it" : "<dark_gray>Shared: every builder can build it", "",
                     "<yellow>Click to place it where you stand")), (p, c) -> new ConfirmMenu(plugin, "Build " + base + " here?",
                     "<green>Place it here (you can still turn it)", pl -> {
                 pl.closeInventory();
@@ -53,7 +58,7 @@ final class BlueprintMenu extends Menu {
         }
         if (names.isEmpty()) {
             button(22, icon(Material.PAPER, "<yellow>No blueprints yet", List.of(
-                    "<gray>Use 'Download a blueprint', or put files", "<gray>in plugins/ArcEmployees/blueprints")), null);
+                    "<gray>Use 'Upload a blueprint' to add", "<gray>your own for your builders")), null);
         }
         for (int s = 45; s < 54; s++) button(s, filler(), null);
         button(45, back(), (p, c) -> back.open(p));

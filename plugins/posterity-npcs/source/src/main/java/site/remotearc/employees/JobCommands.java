@@ -209,7 +209,7 @@ final class JobCommands {
         switch (mode) {
             case "status" -> {
                 if (o == null) Msg.send(s, "<gray>" + e.name + " has no build to look after. <white>" + usage);
-                else Msg.send(s, "<gray>Repair mode for " + Describe.esc(o.blueprint) + " is <white>" + (o.repair ? "on" : "off")
+                else Msg.send(s, "<gray>Repair mode for " + Describe.esc(o.label()) + " is <white>" + (o.repair ? "on" : "off")
                         + "</white>. <dark_gray>" + usage);
             }
             case "on", "off" -> {
@@ -222,9 +222,9 @@ final class JobCommands {
                 mgr().markDirty();
                 e.worker.interrupt();
                 Msg.send(s, o.repair
-                        ? "<green>" + e.name + " will look after " + Describe.esc(o.blueprint) + " once it's built, putting back blocks that go missing"
+                        ? "<green>" + e.name + " will look after " + Describe.esc(o.label()) + " once it's built, putting back blocks that go missing"
                                 + " (every " + plugin.settings().repairCheckSeconds + "s). Only gaps are filled: nothing is cleared or swapped."
-                        : "<gray>" + e.name + " no longer repairs " + Describe.esc(o.blueprint) + ".");
+                        : "<gray>" + e.name + " no longer repairs " + Describe.esc(o.label()) + ".");
             }
             case "snapshot", "here", "save" -> {
                 if (!(s instanceof Player p)) return;
@@ -233,7 +233,7 @@ final class JobCommands {
                     return;
                 }
                 if (o != null && o.started && !o.finished && !o.repair) {
-                    Msg.error(p, e.name + " is still building " + Describe.esc(o.blueprint) + ". Cancel that first with <white>/" + label
+                    Msg.error(p, e.name + " is still building " + Describe.esc(o.label()) + ". Cancel that first with <white>/" + label
                             + " build " + e.name + " cancel</white>.");
                     return;
                 }
@@ -1023,24 +1023,31 @@ final class JobCommands {
             return;
         }
         if (args.length > 1 && args[1].equalsIgnoreCase("upload")) {
+            // Anyone uploads blueprints for their own builders; only admins add to the shared folder every builder sees.
             if (!(s instanceof Player p)) {
                 Msg.error(s, "Only players can upload (put files straight into plugins/ArcEmployees/blueprints).");
                 return;
             }
-            if (!s.hasPermission("employees.blueprints.download")) {
-                Msg.error(s, "You don't have permission to add blueprints.");
+            boolean global = args.length > 2 && (args[2].equalsIgnoreCase("global") || args[2].equalsIgnoreCase("shared"));
+            if (global && !s.hasPermission("employees.blueprints.download")) {
+                Msg.error(s, "Only admins add blueprints for everyone. <white>/" + label + " blueprints upload</white> uploads them for your own builders.");
                 return;
             }
             if (plugin.uploads().baseUrl() == null) {
                 Msg.error(s, "Uploading needs the built-in web server (web.enabled) or blueprints.upload-url in the config.");
                 return;
             }
-            String name = args.length > 2 ? args[2] : null;
+            String name = args.length > (global ? 3 : 2) ? args[global ? 3 : 2] : null;
             if (name != null && !EmployeeManager.NAME.matcher(name.replace("-", "_")).matches()) {
                 Msg.error(s, "Blueprint names are letters, digits, - and _.");
                 return;
             }
-            String url = plugin.uploads().create(p, name);
+            if (!global && plugin.blueprints().listOwn(p.getUniqueId()).size() >= Blueprints.MAX_OWN) {
+                Msg.error(s, "You already have " + Blueprints.MAX_OWN + " blueprints of your own. Remove one with <white>/" + label + " blueprints remove \\<name></white>.");
+                return;
+            }
+            String url = plugin.uploads().create(p, name, global ? site.remotearc.employees.build.Uploads.Kind.SHARED
+                    : site.remotearc.employees.build.Uploads.Kind.OWN);
             if (url == null) {
                 Msg.error(s, "Couldn't make an upload link; see the server log.");
                 return;
@@ -1048,7 +1055,38 @@ final class JobCommands {
             Msg.send(s, "<green>Your upload page is ready: <click:open_url:'" + url + "'><hover:show_text:'<gray>Opens in your browser'>"
                     + "<aqua><u>click here to open it</u></aqua></hover></click><green>.");
             Msg.send(s, "<gray>Drop .schem, .schematic, .litematic, .nbt or .zip files on it. The link works for 15 minutes; "
-                    + "you'll get a message here as each file arrives.");
+                    + "you'll get a message here as each file arrives. "
+                    + (global ? "They go in the shared folder: every player's builders can build them."
+                              : "Only your builders can build them" + (s.hasPermission("employees.blueprints.download")
+                                    ? " (<white>/" + label + " blueprints upload global</white> shares them with everyone)." : ".")));
+            return;
+        }
+        if (args.length > 1 && (args[1].equalsIgnoreCase("remove") || args[1].equalsIgnoreCase("forget"))) {
+            if (!(s instanceof Player p)) {
+                Msg.error(s, "Only players have blueprints of their own.");
+                return;
+            }
+            if (args.length < 3) {
+                Msg.error(s, "Usage: /" + label + " blueprints remove \\<name>   (one of your own blueprints)");
+                return;
+            }
+            java.io.File f = plugin.blueprints().resolveOwn(p.getUniqueId(), args[2]);
+            if (f == null) {
+                Msg.error(s, "You have no blueprint of your own called <white><name></white>.", Msg.p("name", args[2]));
+                return;
+            }
+            String full = Blueprints.ownName(p.getUniqueId(), f.getName());
+            for (Employee other : mgr().all()) {
+                if (other.build != null && other.build.blueprint.equals(full) && !other.build.finished) {
+                    Msg.error(s, other.name + " is still building it. Cancel that first.");
+                    return;
+                }
+            }
+            if (!f.delete()) {
+                Msg.error(s, "Couldn't delete it; see the server log.");
+                return;
+            }
+            Msg.send(s, "<green>Removed your blueprint <white><name></white>.", Msg.p("name", f.getName()));
             return;
         }
         if (args.length > 1 && args[1].equalsIgnoreCase("download")) {
@@ -1073,12 +1111,18 @@ final class JobCommands {
             return;
         }
         List<String> names = plugin.blueprints().list(s.hasPermission("employees.admin"));
-        if (names.isEmpty()) {
-            Msg.send(s, "<gray>No blueprints yet. Upload one from your computer with <white>/" + label + " blueprints upload</white>, download one with <white>/" + label + " blueprints download \\<link></white>, "
-                    + "or put .schem / .schematic / .litematic / .nbt files in <white>plugins/ArcEmployees/blueprints</white>.");
+        List<String> own = s instanceof Player p ? plugin.blueprints().listOwn(p.getUniqueId()) : List.of();
+        if (names.isEmpty() && own.isEmpty()) {
+            Msg.send(s, "<gray>No blueprints yet. Upload one from your computer for your builders with <white>/" + label + " blueprints upload</white>"
+                    + (s.hasPermission("employees.blueprints.download") ? ", download one with <white>/" + label + " blueprints download \\<link></white>, "
+                    + "or put .schem / .schematic / .litematic / .nbt files in <white>plugins/ArcEmployees/blueprints</white>." : "."));
             return;
         }
-        Msg.send(s, "<gray>" + names.size() + " blueprint(s): <white><list>", Msg.p("list", String.join(", ", names)));
+        if (!names.isEmpty()) Msg.send(s, "<gray>" + names.size() + " shared blueprint(s): <white><list>", Msg.p("list", String.join(", ", names)));
+        if (!own.isEmpty()) {
+            Msg.send(s, "<gray>Your own (" + own.size() + "/" + Blueprints.MAX_OWN + ", only your builders see them): <white><list></white>"
+                    + " <dark_gray>/" + label + " blueprints remove \\<name>", Msg.p("list", String.join(", ", own)));
+        }
         s.sendMessage(Msg.parse("<gray>Build one: stand where it goes and run <white>/" + label + " build \\<builder> \\<blueprint>"));
     }
 
@@ -1384,14 +1428,14 @@ final class JobCommands {
                             : "Nothing to show: the blocks are all left out, or too far away to be loaded.");
                     return;
                 }
-                Msg.send(p, "<gray>Showing " + o.blueprint + " (" + n + " ghost blocks, only you see them) while you're near it; it goes "
+                Msg.send(p, "<gray>Showing " + o.label() + " (" + n + " ghost blocks, only you see them) while you're near it; it goes "
                         + plugin.settings().previewSeconds + "s after you leave. <white><click:run_command:'" + c + " preview off'>[Hide it]</click>");
             }
             case "rotate", "flip", "move", "shift" -> {
                 if (!ready(s, o)) return;
                 boolean moving = sub.equals("move");
                 if (moving && o.started && !o.finished && !o.dismantle && (args.length < 4 || !args[3].equalsIgnoreCase("confirm"))) {
-                    Msg.send(s, "<yellow>" + e.name + " has started " + o.blueprint + " where it is now. Move it to where you're standing? What's built in "
+                    Msg.send(s, "<yellow>" + e.name + " has started " + o.label() + " where it is now. Move it to where you're standing? What's built in "
                             + "the old spot stays; " + e.name + " comes here and starts over when you press Start. Swaps, left-out blocks, the ground "
                             + "setting and bought materials come along. <green><click:run_command:'" + c + " move confirm'>[Move it here]</click>");
                     return;
@@ -1468,10 +1512,10 @@ final class JobCommands {
                     mgr().markDirty();
                     if (p != null) {
                         BuildPreview.show(plugin, p, o);
-                        p.sendActionBar(Msg.parse("<gray>Moved " + o.blueprint + " " + n + " " + args[3].toLowerCase(java.util.Locale.ROOT)
+                        p.sendActionBar(Msg.parse("<gray>Moved " + o.label() + " " + n + " " + args[3].toLowerCase(java.util.Locale.ROOT)
                                 + " <dark_gray>(corner at " + o.bounds().minX() + " " + o.bounds().minY() + " " + o.bounds().minZ() + ")"));
                     } else {
-                        Msg.send(s, "<gray>Moved " + o.blueprint + " " + n + " " + args[3]);
+                        Msg.send(s, "<gray>Moved " + o.label() + " " + n + " " + args[3]);
                     }
                     return;
                 } else {
@@ -1505,7 +1549,7 @@ final class JobCommands {
             case "start" -> {
                 if (!ready(s, o)) return;
                 if (o.finished) {
-                    Msg.send(s, "<gray>" + e.name + " already finished " + o.blueprint + ". Checking it over again.");
+                    Msg.send(s, "<gray>" + e.name + " already finished " + o.label() + ". Checking it over again.");
                     o.finished = false;
                     o.layer = 0;
                 }
@@ -1514,7 +1558,7 @@ final class JobCommands {
                 bringToSite(e, o, p);
                 mgr().markDirty();
                 e.worker.interrupt();
-                Msg.send(s, "<green>" + e.name + " is building " + o.blueprint + ". Materials come from the backpack and: <white>"
+                Msg.send(s, "<green>" + e.name + " is building " + o.label() + ". Materials come from the backpack and: <white>"
                         + Describe.esc(Supply.describe(plugin, e)) + "</white>. Check with <white>" + c + " materials</white>.");
             }
             case "clear" -> {
@@ -1541,7 +1585,7 @@ final class JobCommands {
             case "dismantle" -> {
                 if (!ready(s, o)) return;
                 if (args.length < 4 || !args[3].equalsIgnoreCase("confirm")) {
-                    Msg.send(s, "<yellow>Take " + o.blueprint + " down? " + e.name + " breaks every block that's still what the blueprint has there, "
+                    Msg.send(s, "<yellow>Take " + o.label() + " down? " + e.name + " breaks every block that's still what the blueprint has there, "
                             + "top first, and takes them back to " + (e.storage.kind() == StorageTarget.Kind.NONE ? "its backpack" : e.storage.describe())
                             + ". Things added since stay, and so do chests with something in them. What it dug out to make room isn't put back"
                             + (plugin.settings().coreProtect ? " (CoreProtect can do that: <white>/co rollback u:" + plugin.settings().coreProtectPrefix + e.name + " t:\\<time></white> after it's done)" : "")
@@ -1559,7 +1603,7 @@ final class JobCommands {
                 bringToSite(e, o, p);
                 mgr().markDirty();
                 e.worker.interrupt();
-                Msg.send(s, "<green>" + e.name + " is taking down " + o.blueprint + ", top first."
+                Msg.send(s, "<green>" + e.name + " is taking down " + o.label() + ", top first."
                         + (refund > 0 ? " <gray>Refunded " + Msg.money(refund) + " for bought materials it hadn't used." : "")
                         + " <gray>Stop with <white><click:run_command:'" + c + " cancel'>[Cancel]</click></white>.");
             }
@@ -1577,7 +1621,7 @@ final class JobCommands {
                 }
                 String why = site.remotearc.employees.build.PlanMode.rename(e, args[3]);
                 if (why != null) Msg.error(s, why);
-                else Msg.send(s, "<green>" + e.name + "'s build is called " + args[3] + " now (blueprint " + o.blueprint + ").");
+                else Msg.send(s, "<green>" + e.name + "'s build is called " + args[3] + " now (blueprint " + o.label() + ").");
             }
             case "follow" -> {
                 String m = args.length > 3 ? args[3].toLowerCase(Locale.ROOT) : (o.follow ? "off" : "on");
@@ -1632,7 +1676,7 @@ final class JobCommands {
                 double refund = refund(e, o);
                 mgr().markDirty();
                 e.worker.interrupt();
-                Msg.send(s, "<gray>" + e.name + " stopped " + (o.dismantle ? "taking down " : "building ") + o.blueprint + ". What's built stays; "
+                Msg.send(s, "<gray>" + e.name + " stopped " + (o.dismantle ? "taking down " : "building ") + o.label() + ". What's built stays; "
                         + (e.storage.kind() == site.remotearc.employees.storage.StorageTarget.Kind.NONE
                             ? "the leftover materials stay in its backpack."
                             : "it takes the leftover materials back to " + e.storage.describe() + " now.")
@@ -1667,24 +1711,27 @@ final class JobCommands {
             return;
         }
         if (e.build != null && e.build.started && !e.build.finished) {
-            Msg.error(p, e.name + " is still building " + e.build.blueprint + ". Stop that first with <white>" + c + " cancel</white>.");
+            Msg.error(p, e.name + " is still building " + e.build.label() + ". Stop that first with <white>" + c + " cancel</white>.");
             return;
         }
         // NPC homes (homes/...) are built through /employees house, not by name: that also keeps players' private houses private.
+        // The player's own blueprints first (only they see them), then the shared folder.
         boolean admin = p.hasPermission("employees.admin");
-        if (name.contains("/") || plugin.blueprints().resolve(name, admin) == null) {
+        java.io.File ownFile = name.contains("/") ? null : plugin.blueprints().resolveOwn(p.getUniqueId(), name);
+        java.io.File sharedFile = ownFile != null || name.contains("/") ? null : plugin.blueprints().resolve(name, admin);
+        if (ownFile == null && sharedFile == null) {
             Msg.error(p, "There's no blueprint called <white><name></white>. See <white>/employees blueprints</white>.", Msg.p("name", name));
             return;
         }
+        String fileName = ownFile != null ? Blueprints.ownName(p.getUniqueId(), ownFile.getName()) : sharedFile.getName();
         Location at = p.getLocation();
         Msg.send(p, "<gray>Reading <white><name></white>...", Msg.p("name", name));
-        plugin.blueprints().load(name, admin).whenComplete((bp, err) -> {
+        plugin.blueprints().load(fileName, admin).whenComplete((bp, err) -> {
             if (!mgr().all().contains(e)) return;
             if (err != null) {
                 Msg.error(p, "Can't use that blueprint: <reason>", Msg.p("reason", Blueprints.reason(err)));
                 return;
             }
-            String fileName = plugin.blueprints().resolve(name, admin).getName();
             BuildOrder o = new BuildOrder(fileName, at.getWorld().getName(), at.getBlockX(), at.getBlockY(), at.getBlockZ());
             o.setPlan(bp);
             // A blueprint saved standing on a slab of dirt and grass: leave that out and sink it so its ground is yours.
@@ -1702,7 +1749,7 @@ final class JobCommands {
             o.y -= ground;
             if (e.build != null) {
                 double refund = refund(e, e.build);
-                if (refund > 0) Msg.send(p, "<gray>Refunded " + Msg.money(refund) + " for materials bought for " + e.build.blueprint + " and not used.");
+                if (refund > 0) Msg.send(p, "<gray>Refunded " + Msg.money(refund) + " for materials bought for " + e.build.label() + " and not used.");
             }
             e.build = o;
             placed(p, e, o, c);
@@ -1739,12 +1786,12 @@ final class JobCommands {
         mgr().setArea(e, bounds.expand(2, 2));
         mgr().markDirty();
         if (!(s instanceof Player)) {
-            Msg.send(s, "<green>" + o.blueprint + "</green> <gray>placed, " + o.describeTurn() + ", corner at " + bounds.minX() + " "
+            Msg.send(s, "<green>" + o.label() + "</green> <gray>placed, " + o.describeTurn() + ", corner at " + bounds.minX() + " "
                     + bounds.minY() + " " + bounds.minZ() + ". Start it with <white>" + c + " start</white>.");
         }
         if (s instanceof Player p) {
             int n = BuildPreview.show(plugin, p, o);
-            Msg.send(p, "<green>" + o.blueprint + "</green> <gray>is placed here, " + o.describeTurn() + " (" + bounds.width() + "x"
+            Msg.send(p, "<green>" + o.label() + "</green> <gray>is placed here, " + o.describeTurn() + " (" + bounds.width() + "x"
                     + o.plan.sy + "x" + bounds.length() + ", from " + bounds.minX() + " " + bounds.minY() + " " + bounds.minZ()
                     + "). Showing " + n + " ghost blocks to you.");
             p.sendMessage(Msg.parse("<gray>Wrong way round? <white><click:run_command:'" + c + " rotate'>[Turn 90°]</click> "
@@ -1778,7 +1825,7 @@ final class JobCommands {
     }
 
     private void info(CommandSender s, Employee e, BuildOrder o, String c) {
-        Msg.send(s, "<gold>" + e.name + "</gold> <gray>is building <white><bp></white>", Msg.p("bp", o.blueprint));
+        Msg.send(s, "<gold>" + e.name + "</gold> <gray>is building <white><bp></white>", Msg.p("bp", o.label()));
         if (o.plan == null) {
             s.sendMessage(Msg.parse("<gray>  " + (o.loadError != null ? "Can't load: " + Describe.esc(o.loadError) : "Reading the blueprint...")));
             return;
@@ -1807,7 +1854,7 @@ final class JobCommands {
             total += l.need();
             short_ += l.short_();
         }
-        Msg.send(s, "<gray>" + e.name + " still needs <white>" + total + "</white> items for " + o.blueprint + "; <white>"
+        Msg.send(s, "<gray>" + e.name + " still needs <white>" + total + "</white> items for " + o.label() + "; <white>"
                 + (short_ == 0 ? "everything is in storage" : short_ + " are missing") + "</white>:");
         int shown = 0;
         for (BuildMaterials.Line l : lines) {
@@ -1906,7 +1953,7 @@ final class JobCommands {
             o.turnedChanged();
             e.worker.interrupt();
             mgr().markDirty();
-            Msg.send(s, "<green>" + e.name + " builds " + o.blueprint + " exactly as drawn again.");
+            Msg.send(s, "<green>" + e.name + " builds " + o.label() + " exactly as drawn again.");
             return;
         }
         String unknown = args[3].toLowerCase(Locale.ROOT).replace("minecraft:", "");
@@ -1983,7 +2030,7 @@ final class JobCommands {
             Msg.send(s, "<gray>No swaps: it's built as drawn. Swap a block with <white>" + c + " swap \\<block> \\<new block></white>.");
             return;
         }
-        Msg.send(s, "<gray>Swapped in " + o.blueprint + ":");
+        Msg.send(s, "<gray>Swapped in " + o.label() + ":");
         for (Map.Entry<Material, Material> en : o.swaps.entrySet()) {
             s.sendMessage(Msg.parse("  <white>" + Items.name(en.getKey()) + "</white> <gray>→ <white>"
                     + (en.getValue() == Material.AIR ? "left out" : Items.name(en.getValue())) + "</white> "
@@ -2000,7 +2047,7 @@ final class JobCommands {
             o.skipped.clear();
             e.worker.interrupt();
             mgr().markDirty();
-            Msg.send(s, "<green>Put back the " + n + " single block(s) left out of " + o.blueprint + ".");
+            Msg.send(s, "<green>Put back the " + n + " single block(s) left out of " + o.label() + ".");
             if (s instanceof Player p && BuildPreview.showing(p)) BuildPreview.show(plugin, p, o);
             return;
         }
@@ -2037,18 +2084,18 @@ final class JobCommands {
         if (!ready(s, o)) return;
         int n = o.groundLayers();
         if (n == 0) {
-            Msg.send(s, "<gray>" + o.blueprint + " doesn't stand on a slab of ground: every block in it is built.");
+            Msg.send(s, "<gray>" + o.label() + " doesn't stand on a slab of ground: every block in it is built.");
             return;
         }
         boolean keep = args.length > 3 ? List.of("keep", "on", "build", "yes").contains(args[3].toLowerCase(Locale.ROOT)) : !o.keepGround;
         o.keepGround = keep;
         e.worker.interrupt();
         mgr().markDirty();
-        Msg.send(s, keep ? "<green>" + e.name + " builds the " + n + " layer" + (n == 1 ? "" : "s") + " of ground under " + o.blueprint
+        Msg.send(s, keep ? "<green>" + e.name + " builds the " + n + " layer" + (n == 1 ? "" : "s") + " of ground under " + o.label()
                         + " too. <gray>(It may need shifting up " + n + " to stand on top of your ground: <white><click:suggest_command:'"
                         + c + " shift 0 " + n + " 0'>[Shift up]</click></white>)"
                 : "<green>" + e.name + " leaves out the dirt, grass and stone in the bottom " + n + " layer" + (n == 1 ? "" : "s")
-                        + " of " + o.blueprint + " (and the grass growing on it); anything else in them is still built.");
+                        + " of " + o.label() + " (and the grass growing on it); anything else in them is still built.");
         if (s instanceof Player p && BuildPreview.showing(p)) BuildPreview.show(plugin, p, o);
     }
 
@@ -2102,7 +2149,7 @@ final class JobCommands {
             return;
         }
         if (!q.buy().isEmpty()) {
-            Msg.send(p, "<gray>Buying what " + e.name + " is missing for " + o.blueprint + " costs <gold>" + Msg.money(q.total()) + "</gold>:");
+            Msg.send(p, "<gray>Buying what " + e.name + " is missing for " + o.label() + " costs <gold>" + Msg.money(q.total()) + "</gold>:");
             int shown = 0;
             for (Map.Entry<Material, Integer> en : q.buy().entrySet()) {
                 if (shown++ >= 12) {
@@ -2150,7 +2197,11 @@ final class JobCommands {
         String sub = args[0].toLowerCase(Locale.ROOT);
         List<String> out = new ArrayList<>();
         if (sub.equals("blueprints")) {
-            if (args.length == 2) out.addAll(List.of("list", "upload", "download"));
+            if (args.length == 2) out.addAll(List.of("list", "upload", "download", "remove"));
+            else if (args.length == 3 && args[1].equalsIgnoreCase("upload") && s.hasPermission("employees.blueprints.download")) out.add("global");
+            else if (args.length == 3 && args[1].equalsIgnoreCase("remove") && s instanceof Player p) {
+                for (String n : plugin.blueprints().listOwn(p.getUniqueId())) out.add(n.contains(".") ? n.substring(0, n.lastIndexOf('.')) : n);
+            }
             return out;
         }
         if (args.length == 3) {
@@ -2160,7 +2211,9 @@ final class JobCommands {
                 case "herd" -> out.addAll(List.of("6", "10", "16", "24"));
                 case "build" -> {
                     out.addAll(BUILD_ACTIONS);
-                    for (String n : plugin.blueprints().list(s.hasPermission("employees.admin"))) {
+                    List<String> all = new ArrayList<>(plugin.blueprints().list(s.hasPermission("employees.admin")));
+                    if (s instanceof Player p) all.addAll(plugin.blueprints().listOwn(p.getUniqueId()));
+                    for (String n : all) {
                         int dot = n.lastIndexOf('.');
                         out.add(dot > 0 ? n.substring(0, dot) : n);
                     }

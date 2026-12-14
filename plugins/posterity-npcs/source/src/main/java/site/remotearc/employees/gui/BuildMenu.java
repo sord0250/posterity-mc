@@ -36,7 +36,7 @@ final class BuildMenu extends Menu {
         if (o == null) {
             info.add("<gray>Nothing to build yet.");
         } else {
-            info.add("<gray>Blueprint: <white>" + Describe.esc(o.blueprint));
+            info.add("<gray>Blueprint: <white>" + Describe.esc(o.label()));
             if (o.plan != null) {
                 info.add("<gray>Size: <white>" + o.sizeX() + "x" + o.plan.sy + "x" + o.sizeZ() + ", " + o.plan.solidCount() + " blocks");
                 info.add("<gray>Facing: <white>" + o.describeTurn());
@@ -45,7 +45,7 @@ final class BuildMenu extends Menu {
             if (detail != null) info.add("<gray>" + Describe.esc(detail));
             info.add("<gray>Status: <white>" + Describe.esc(e.status));
         }
-        button(4, icon(Material.BRICKS, "<gold>" + (o == null ? "No blueprint" : o.blueprint), info), null);
+        button(4, icon(Material.BRICKS, "<gold>" + (o == null ? "No blueprint" : o.label()), info), null);
 
         button(10, icon(Material.BOOKSHELF, "<aqua>Choose a blueprint", List.of(
                 "<gray>Pick from the blueprint folder; it is", "<gray>placed with its bottom centre where", "<gray>you stand.",
@@ -171,12 +171,12 @@ final class BuildMenu extends Menu {
             button(34, icon(Material.IRON_PICKAXE, o.dismantle ? "<yellow>Taking it down..." : "<red>Take it down", List.of(
                     "<gray>" + e.name + " breaks what it built, top", "<gray>first, and takes the blocks back to", "<gray>storage. Things added since stay,",
                     "<gray>and chests with something in them.", "", o.dismantle ? "<gray>Cancel stops it." : "<yellow>Click to take it down")), o.dismantle ? null : (p, c) ->
-                    new ConfirmMenu(plugin, "Take down " + o.blueprint + "?", "<red>Yes, take it down", pl -> {
+                    new ConfirmMenu(plugin, "Take down " + o.label() + "?", "<red>Yes, take it down", pl -> {
                         pl.closeInventory();
                         run(pl, "build " + ref(pl, e) + " dismantle confirm");
                     }, this::open).open(p));
             button(33, icon(Material.BARRIER, "<red>Cancel this build", List.of("<gray>What's built stays.", "<gray>Leftover materials go back", "<gray>to its storage.", "", "<yellow>Click to cancel")), (p, c) ->
-                    new ConfirmMenu(plugin, "Cancel " + o.blueprint + "?", "<red>Yes, stop building", pl -> {
+                    new ConfirmMenu(plugin, "Cancel " + o.label() + "?", "<red>Yes, stop building", pl -> {
                         run(pl, "build " + ref(pl, e) + " cancel");
                         open(pl);
                     }, this::open).open(p));
@@ -184,8 +184,8 @@ final class BuildMenu extends Menu {
         if (plugin.uploads().baseUrl() != null) {
             button(16, icon(Material.WRITABLE_BOOK, "<aqua>Upload a blueprint from your computer", List.of(
                     "<gray>Gives you a link to a web page:", "<gray>drop .schem, .schematic, .litematic,", "<gray>.nbt or .zip files on it and",
-                    "<gray>they're added here.", "<gray>Best for files from Planet Minecraft,", "<gray>Wormhole and the like.",
-                    "<dark_gray>Needs employees.blueprints.download", "", "<yellow>Click for the link")), (p, c) -> {
+                    "<gray>they're added for your builders", "<gray>(only you see them).", "<gray>Best for files from Planet Minecraft,", "<gray>Wormhole and the like.",
+                    "<dark_gray>Admins: /employees blueprints upload global", "<dark_gray>adds them for everyone", "", "<yellow>Click for the link")), (p, c) -> {
                 p.closeInventory();
                 run(p, "blueprints upload");
             });

@@ -22,6 +22,11 @@ import java.util.Map;
 public final class BuildOrder {
 
     public String blueprint;
+
+    /** The blueprint's name as players see it (a player's own blueprint without its folder). */
+    public String label() {
+        return Blueprints.label(blueprint);
+    }
     public String world;
     /** Bottom centre of the build. */
     public int x, y, z;

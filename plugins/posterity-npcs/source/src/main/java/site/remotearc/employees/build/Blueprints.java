@@ -69,6 +69,49 @@ public final class Blueprints {
      */
     public static final String HOMES = "homes/", PLAYERS = "homes/players/", SITES = "homes/sites/";
 
+    // ── players' own blueprints ───────────────────────────────────────────
+
+    /**
+     * Blueprints a player uploaded for their own builders: blueprints/own/&lt;uuid&gt;/.
+     * Named "own/&lt;uuid&gt;/house.schem" and found only that way (or by bare name
+     * through {@link #resolveOwn}), so nobody else lists or builds them.
+     * Only admins add to the shared folder that every builder sees.
+     */
+    public static final String OWN = "own/";
+    /** The most blueprints of their own one player may keep. */
+    public static final int MAX_OWN = 50;
+
+    public File ownDir(java.util.UUID player) {
+        return new File(dir, OWN + player);
+    }
+
+    /** The blueprint name one of a player's own blueprint files is loaded by. */
+    public static String ownName(java.util.UUID player, String file) {
+        return OWN + player + "/" + file;
+    }
+
+    /** What players see for a blueprint name: a player's own blueprint without its folder. */
+    public static String label(String name) {
+        if (name == null || !name.startsWith(OWN)) return name;
+        int slash = name.indexOf('/', OWN.length());
+        return slash < 0 ? name : name.substring(slash + 1);
+    }
+
+    /** A player's own blueprint file names, sorted. */
+    public List<String> listOwn(java.util.UUID player) {
+        List<String> out = new ArrayList<>();
+        File[] files = ownDir(player).listFiles();
+        if (files != null) for (File f : files) if (f.isFile() && BlueprintLoader.supported(f.getName())) out.add(f.getName());
+        out.sort(String.CASE_INSENSITIVE_ORDER);
+        return out;
+    }
+
+    /** One of the player's own blueprints by bare name (with or without extension), or null. */
+    public File resolveOwn(java.util.UUID player, String name) {
+        if (player == null || name == null || name.contains("/") || name.contains("\\") || name.startsWith(".")) return null;
+        return find(List.of(ownDir(player)), name);
+    }
+
     private List<File> dirs() {
         return dirs(true);
     }
@@ -124,7 +167,18 @@ public final class Blueprints {
     public File resolve(String name, boolean includeExternal) {
         if (name == null || name.contains("\\") || name.contains("..") || name.startsWith(".")) return null;
         List<File> where = null;
-        for (String ns : List.of(SITES, PLAYERS, HOMES)) {
+        if (name.startsWith(OWN)) {
+            String rest = name.substring(OWN.length());
+            int slash = rest.indexOf('/');
+            if (slash < 0) return null;
+            try {
+                where = List.of(ownDir(java.util.UUID.fromString(rest.substring(0, slash))));
+            } catch (IllegalArgumentException ex) {
+                return null;
+            }
+            name = rest.substring(slash + 1);
+        }
+        for (String ns : where != null ? List.<String>of() : List.of(SITES, PLAYERS, HOMES)) {
             if (name.startsWith(ns)) {
                 where = List.of(new File(dir, ns));
                 name = name.substring(ns.length());
@@ -132,7 +186,11 @@ public final class Blueprints {
             }
         }
         if (name.isEmpty() || name.contains("/") || name.startsWith(".")) return null;
-        for (File d : where != null ? where : dirs(includeExternal)) {
+        return find(where != null ? where : dirs(includeExternal), name);
+    }
+
+    private static File find(List<File> where, String name) {
+        for (File d : where) {
             File[] files = d.listFiles();
             if (files == null) continue;
             for (File f : files) {
@@ -418,11 +476,17 @@ public final class Blueprints {
      * schematic is renamed into the folder, a .zip unpacked into it.
      * Returns the saved file names. Safe off the main thread.
      */
-    public synchronized List<String> store(File tmp, String remoteName, String wantedName) throws IOException {
+    public List<String> store(File tmp, String remoteName, String wantedName) throws IOException {
+        return store(tmp, remoteName, wantedName, dir);
+    }
+
+    /** {@link #store(File, String, String)} into another folder (a player's own, see {@link #ownDir}); names are file names in it. */
+    public synchronized List<String> store(File tmp, String remoteName, String wantedName, File into) throws IOException {
         // synchronized: two uploads or downloads at once must not pick the same free file name.
         try {
+            if (!into.isDirectory()) Files.createDirectories(into.toPath());
             if (isZip(tmp)) {
-                List<String> saved = unzip(tmp, wantedName);
+                List<String> saved = unzip(tmp, wantedName, into);
                 if (saved.isEmpty()) throw new IOException("the zip has no .schem, .schematic, .litematic or .nbt file in it");
                 return saved;
             }
@@ -430,7 +494,7 @@ public final class Blueprints {
             if (ext == null) ext = sniff(tmp);
             if (ext == null) throw new IOException("that doesn't look like a schematic (or the link goes to a web page, not the file)");
             String base = wantedName != null ? wantedName : stripExtension(remoteName);
-            File target = uniqueFile(clean(base), ext);
+            File target = uniqueFile(into, clean(base), ext);
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
             return List.of(target.getName());
         } finally {
@@ -447,12 +511,12 @@ public final class Blueprints {
         load(fileName).whenComplete((bp, err) -> {
             if (err != null) {
                 File f = resolve(fileName);
-                if (f != null && f.getParentFile().equals(dir) && !f.delete()) f.deleteOnExit();
-                if (sender != null) Msg.error(sender, "Got " + fileName + ", but it can't be used: <reason>", Msg.p("reason", reason(err)));
+                if (f != null && (f.getParentFile().equals(dir) || fileName.startsWith(OWN)) && !f.delete()) f.deleteOnExit();
+                if (sender != null) Msg.error(sender, "Got " + label(fileName) + ", but it can't be used: <reason>", Msg.p("reason", reason(err)));
                 if (done != null) done.accept(false, "It can't be used: " + reason(err));
                 return;
             }
-            String name = stripExtension(fileName);
+            String name = stripExtension(label(fileName));
             if (sender != null) {
                 Msg.send(sender, "<green>Saved blueprint <white><name></white> (" + bp.format + ", " + bp.size() + ", "
                         + bp.solidCount() + " blocks).", Msg.p("name", name));
@@ -469,18 +533,18 @@ public final class Blueprints {
         });
     }
 
-    private List<String> unzip(File zip, String wantedName) throws IOException {
+    private List<String> unzip(File zip, String wantedName, File into) throws IOException {
         List<String> out = new ArrayList<>();
         try {
-            return unzip(zip, wantedName, out);
+            return unzip(zip, wantedName, into, out);
         } catch (IOException | RuntimeException ex) {
             // One bad entry: none of the zip is kept (not half of it lying in the folder).
-            for (String n : out) Files.deleteIfExists(new File(dir, n).toPath());
+            for (String n : out) Files.deleteIfExists(new File(into, n).toPath());
             throw ex;
         }
     }
 
-    private List<String> unzip(File zip, String wantedName, List<String> out) throws IOException {
+    private List<String> unzip(File zip, String wantedName, File into, List<String> out) throws IOException {
         long total = 0;
         try (ZipInputStream z = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
             ZipEntry entry;
@@ -491,7 +555,7 @@ public final class Blueprints {
                 String ext = extensionOf(entryName);
                 if (ext == null || entryName.startsWith(".")) continue;
                 String base = wantedName != null ? wantedName + (count == 0 ? "" : "_" + count) : stripExtension(entryName);
-                File target = uniqueFile(clean(base), ext);
+                File target = uniqueFile(into, clean(base), ext);
                 try (OutputStream o = Files.newOutputStream(target.toPath())) {
                     byte[] buf = new byte[65536];
                     int n;
@@ -532,10 +596,10 @@ public final class Blueprints {
         return null;
     }
 
-    private File uniqueFile(String base, String ext) {
+    private static File uniqueFile(File into, String base, String ext) {
         if (base.isEmpty()) base = "blueprint";
-        File f = new File(dir, base + ext);
-        for (int i = 2; f.exists(); i++) f = new File(dir, base + "_" + i + ext);
+        File f = new File(into, base + ext);
+        for (int i = 2; f.exists(); i++) f = new File(into, base + "_" + i + ext);
         return f;
     }
 

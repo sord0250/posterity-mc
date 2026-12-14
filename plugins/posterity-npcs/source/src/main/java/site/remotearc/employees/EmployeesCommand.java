@@ -555,7 +555,7 @@ final class EmployeesCommand implements TabExecutor {
         s.sendMessage(Msg.parse(c + " filter \\<name> add | remove \\<block></white> <gray>- what a miner looks for, a smelter smelts, a quarry throws away"));
         s.sendMessage(Msg.parse(c + " supply \\<name> add \\<n> | add chest | team on|off</white> <gray>- where builders, smelters and ranchers get materials"));
         s.sendMessage(Msg.parse(c + " build \\<name> \\<blueprint> | start | rotate | flip | materials</white> <gray>- builders"));
-        s.sendMessage(Msg.parse(c + " blueprints [upload | download \\<link>]</white> <gray>- schematics builders can build"));
+        s.sendMessage(Msg.parse(c + " blueprints [upload [global] | remove \\<name> | download \\<link>]</white> <gray>- schematics builders can build (upload: for your own builders; global: admins, for everyone)"));
         s.sendMessage(Msg.parse(c + " herd \\<name> \\<size></white> <gray>- how many of each animal a rancher keeps"));
         s.sendMessage(Msg.parse(c + " repair \\<builder> on | off | snapshot</white> <gray>- keep a build (or your WorldEdit selection) repaired"));
         s.sendMessage(Msg.parse(c + " route \\<courier> add \\<from> \\<to> [items] [keep n] [stock n] | remove \\<n></white> <gray>- what a courier carries"));
@@ -625,7 +625,7 @@ final class EmployeesCommand implements TabExecutor {
                 lines.add(c + " build \\<name> \\<blueprint></white> <gray>- pick what to build, then <white>/" + label + " build \\<name> ...</white>:");
                 lines.add("<white>  preview | rotate [90|180|270] | flip | move | shift \\<direction> [blocks] | start | materials | cancel</white>");
                 lines.add("<white>  swap \\<block> \\<new block | none> | skip | pick | info | menu</white> <gray>- change or leave out blocks, see progress");
-                lines.add(c + " blueprints [upload | download \\<link> | save \\<name>]</white> <gray>- add schematics it can build (save: your WorldEdit selection)");
+                lines.add(c + " blueprints [upload | remove \\<name> | download \\<link> | save \\<name>]</white> <gray>- add schematics it can build (uploads are only for your builders) (save: your WorldEdit selection)");
                 lines.add(supply + "the chests it takes materials from");
                 lines.add(c + " repair \\<name> on | off | snapshot | status</white> <gray>- keep a finished build (or your WorldEdit selection) repaired");
                 lines.add(c + " house \\<other employee> builder</white> <gray>- build another employee's new home");
