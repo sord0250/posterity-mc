@@ -88,6 +88,8 @@ public final class Settings {
     public final boolean lumberAutoPlant;
     public final double bodyguardRadius;
     public final int minerRoamDistance;
+    /** New miners start with roaming on ({@code jobs.miner.roam-by-default}). */
+    public final boolean minerRoamDefault;
     public final int lumberSpacing;
     public final int lumberRowSpacing;
     public final boolean marketEnabled;
@@ -236,6 +238,7 @@ public final class Settings {
         lumberAutoPlant = c.getBoolean("jobs.lumberjack.auto-plant", true);
         bodyguardRadius = Math.max(3, Math.min(32, c.getDouble("jobs.bodyguard.protect-radius", 12)));
         minerRoamDistance = Math.max(16, Math.min(4096, c.getInt("jobs.miner.roam-distance", 256)));
+        minerRoamDefault = c.getBoolean("jobs.miner.roam-by-default", true);
         lumberSpacing = clamp(c.getInt("jobs.lumberjack.spacing", 3), 2, 16);
         lumberRowSpacing = clamp(c.getInt("jobs.lumberjack.row-spacing", 5), 2, 16);
         marketEnabled = c.getBoolean("market.enabled", false);

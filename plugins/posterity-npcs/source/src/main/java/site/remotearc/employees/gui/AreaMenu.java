@@ -31,11 +31,12 @@ final class AreaMenu extends Menu {
                 run(p, "area " + ref(p, e) + " worldedit");
             });
         }
-        int max = plugin.settings().job(e.job).maxAreaSize() / 2;
-        int[] radii = max >= 48 ? new int[]{8, 16, 32, 48} : max >= 24 ? new int[]{4, 8, 16, 24} : new int[]{2, 4, 8, max};
+        int max = (plugin.manager().maxAreaSide(e) - 1) / 2;   // a radius whose side (2r+1) still fits
+        int[] radii = max >= 48 ? new int[]{8, 16, 32, max} : max >= 16 ? new int[]{4, 8, 16, max} : new int[]{2, 4, 8, max};
         int slot = 11;
+        java.util.Set<Integer> shown = new java.util.HashSet<>();
         for (int r : radii) {
-            if (r > max || r < 1) continue;
+            if (r > max || r < 1 || !shown.add(r)) continue;
             int side = r * 2 + 1;
             button(slot++, icon(Material.MAP, "<aqua>" + side + "x" + side + " around you", List.of(
                     "<gray>Centred where you stand, at the job's", "<gray>usual depth and height.", "", "<yellow>Click to set")), (p, c) -> {

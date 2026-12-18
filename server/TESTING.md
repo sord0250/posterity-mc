@@ -101,6 +101,16 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
 - [ ] **Gossip:** die (`/kill`) or have someone log off, then talk to a citizen: the news mentions it.
 - [ ] **Ask to leave:** Manage → Ask to leave → confirm. It turns back into a villager.
 - [ ] **Asleep when far away:** fly 100+ blocks away; citizens stop moving until you come back within 64.
+- [ ] **Out of your way while you build:** stand among citizens and place or break a few blocks. Any
+      citizen within 6 blocks walks off to about 10+ blocks away and stays there (*Keeping out of
+      (your name)'s way* over its head), and none comes over to chat. 45 s after your last block they go
+      back to normal. (Off: `/emp config citizens.keep-clear-of-builders false`.)
+- [ ] **Give me some room:** talk to a citizen and click **[Give me some room]**. Every citizen within
+      48 blocks steps away and keeps 10+ blocks off for 10 minutes, even when you're not building. Talk
+      to one again: the button is now **[Come round again]**, which calls it off (so does
+      `/emp room off`; `/emp room` turns it on from chat). A sleeping citizen stays in bed.
+- [ ] **Chats don't trail you:** when a citizen comes over to chat and you walk off more than 6 blocks,
+      it lets you go instead of following.
 
 ---
 
@@ -136,16 +146,30 @@ doesn't. Get *Villager Spawn Egg* from the creative inventory. Spawn adults and 
       3 / 7 / 14 days. `/npcba hire farmer 3` costs 3 coins; `/npcba contracts` counts *Minecraft days on
       duty*, which stop while it's paused, nobody's online, or it's stuck (take its seeds away: the
       count stops while it says *Out of seeds*). `/npcba hire farmer 15` is refused, and so is a
-      top-up past 14 days. Try `/emp area <farmer> radius 12`: refused (a wage worker keeps its starting
-      area size); radius 6 is fine.
-- [ ] **Enchantment order:** hire a trader with a librarian nearby and emeralds and a book in its
-      backpack. `/npcba enchant <trader> unbreaking 3`: it rerolls the librarian until it sells
-      Unbreaking III, buys it, and charges 3 coins (nothing if it never turns up). Curses are refused.
+      top-up past 14 days. A farmer on a wage can farm up to **48 × 48**: `/emp area <farmer> radius 23`
+      works (47 × 47), radius 24 is refused, and its Work area menu offers 9, 17, 33 and 47 square.
+      A rancher on a wage still keeps 17 × 17: `/emp area <rancher> radius 12` is refused, radius 8 is fine.
+- [ ] **Enchantment order:** hire a trader, set up 3 stalls with lecterns (stall 1's librarian traded with
+      once, stall 2's never traded, stall 3 an armorer's), and put emeralds and a book in its backpack.
+      On the website, *My contracts* → the trader's card has a **Which stall?** list: stalls 1 and 3 are
+      greyed out (traded with / not a librarian). Pick stall 2, order Unbreaking 3: a popup says only
+      stall 2's villager gets rerolled. It rerolls **only that villager** until it sells Unbreaking III,
+      buys it, and charges 3 coins (nothing if it never turns up). Stalls 1 and 3 keep their trades.
+      In chat: `/npcba enchant <trader> unbreaking 3` asks which stall; `/npcba enchant <trader>
+      unbreaking 3 1` is refused (traded with); `... 3 2` works. Curses are refused.
+- [ ] **Stalls side by side:** with two stalls right next to each other, empty one of them: the trader
+      fetches a villager for the empty one (it no longer mistakes its neighbour for it), and a reroll
+      on one never changes the other.
 - [ ] **Other kingdoms:** a worker started within 150 blocks of *another* kingdom's Core is refused.
 - [ ] **Bank ores are off limits:** a miner skips diamond ore and ancient debris.
 - [ ] **Miner prices by ore:** the Hire page shows the miner as "1 coin = 64 ores mined" with "iron and
       gold: 32, emerald: 16" under it. Hire a small miner where there's iron: `/npcba contracts` goes up
       by 2 for each iron ore and by 1 for coal or copper.
+- [ ] **Pick the miner's ores:** on the website, click Miner: a **Which ores should they mine?** box
+      with one button per ore (and **Tick all**). The hire buttons say *Pick ores first* until you tick
+      one. Tick Iron and Coal: the cards say "320 to 640 ore blocks, by the mix". Hire, start it: chat
+      says *They look for coal and iron*, and it mines only those (its Filter in its menu shows them).
+      In chat: `/npcba hire miner small iron gold` (no ores named = every ore).
 
 ## 5. Every NPC: the basics
 
@@ -196,7 +220,12 @@ cancel a contract to free a slot for the next job.
 - **See:** "Surveying the area for ores…", then it walks or tunnels to ores and mines whole veins. It
   pillars and bridges with stone and leaves ores touching lava alone.
 - [ ] Ores mined and delivered  - [ ] `/emp filter <name> add diamond_ore` changes what it looks for
-- [ ] `/emp roam <name> on`: once its area is mined out, it moves on (`/emp roam <name> back` calls it back)
+- [ ] Roaming is **on** for a new miner (its menu shows *Roaming: on*): once its area is mined out, it
+      moves on (`/emp roam <name> back` calls it back, `/emp roam <name> off` keeps it in place).
+      It also moves on when the only ores left are ones it couldn't reach (it used to stay put for good).
+- [ ] **Can't reach an ore:** put an ore it can see behind water or obsidian. Over its head it says
+      *No way to the iron ore it found (water, lava, blocks it won't dig, or past its area's edge); tries
+      each 3 times, a minute apart, then skips it*, and after 3 tries it stops trying that one.
 
 ### Quarry miner
 - **Set up:** flat ground away from your builds. Its area is a 9 × 9 square around where it started.
@@ -244,6 +273,8 @@ cancel a contract to free a slot for the next job.
 - **See:** it breeds each kind up to the herd size, culls the oldest above it, shears sheep, milks cows into
   buckets, and collects eggs, wool and meat. It opens and closes the gate behind itself.
 - [ ] Breeding  - [ ] `/emp herd <name> 4`: it culls down to 4  - [ ] Wool, milk and eggs delivered
+- [ ] **Herd size from its menu:** right-click it → More settings: **Herd size: 10 (type)** asks you to type
+      a number in chat (type 30: it's 30 now), and **Herd -5 / Herd +5** change it in fives.
 - [ ] Name-tagged and baby animals are never touched
 
 ### Guard

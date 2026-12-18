@@ -119,6 +119,22 @@ public final class NpcbaWeb {
         JsonArray orders = new JsonArray();
         c.orders.forEach(orders::add);
         o.add("orders", orders);
+        if (c.job == JobType.MINER) o.addProperty("ores", Guild.oresText(c.ores));
+        if (c.job == JobType.TRADER && c.state == Guild.State.ACTIVE) {
+            var e = npcba.plugin().manager().byId(c.employee);
+            JsonArray stalls = new JsonArray();
+            if (e != null) {
+                for (int i = 0; i < e.stalls.size(); i++) {
+                    JsonObject st = new JsonObject();
+                    st.addProperty("n", i + 1);
+                    st.addProperty("text", g.stallText(e, i));
+                    String why = g.stallProblem(e, i);
+                    if (why != null) st.addProperty("why", why);
+                    stalls.add(st);
+                }
+            }
+            o.add("stalls", stalls);
+        }
         return o;
     }
 
@@ -137,6 +153,17 @@ public final class NpcbaWeb {
             if (Guild.wageJob(j)) {
                 e.addProperty("daily", true);
                 e.addProperty("wage", g.wagePerDay(j));
+            }
+            if (j == JobType.MINER) {
+                JsonArray ores = new JsonArray();
+                for (String k : Guild.ORE_KINDS) {
+                    JsonObject ore = new JsonObject();
+                    ore.addProperty("key", k);
+                    ore.addProperty("name", Guild.oreName(k));
+                    ore.addProperty("perCoin", g.orePrice(k));
+                    ores.add(ore);
+                }
+                e.add("ores", ores);
             }
             e.addProperty("free", g.freeCount(j));
             e.addProperty("queue", g.queueLength(j));
@@ -244,7 +271,17 @@ public final class NpcbaWeb {
             units = Math.round(num(body, "coins")) * g.unitsPerCoin(job);
         }
         if (units <= 0) throw new Refused("Pick an amount of work.");
-        String why = g.hire(p, job, units, label);
+        List<String> ores = List.of();
+        if (job == JobType.MINER) {
+            if (!body.has("ores") || !body.get("ores").isJsonArray() || body.getAsJsonArray("ores").isEmpty()) {
+                throw new Refused("Pick which ores the miner should look for.");
+            }
+            List<String> typed = new java.util.ArrayList<>();
+            for (JsonElement el : body.getAsJsonArray("ores")) typed.add(el.isJsonNull() ? "" : el.getAsString());
+            ores = Guild.parseOres(typed);
+            if (ores == null) throw new Refused("A miner looks for: " + String.join(", ", Guild.ORE_KINDS) + ".");
+        }
+        String why = g.hire(p, job, units, label, ores);
         if (why != null) throw new Refused(why);
         return me(me);
     }
@@ -270,7 +307,9 @@ public final class NpcbaWeb {
 
     private JsonObject order(UUID me, JsonObject body) {
         Player p = online(me);
-        String why = npcba.guild().order(p, mine(me, body), str(body, "enchant"), (int) num(body, "level"));
+        int stall = body.has("stall") ? (int) num(body, "stall") : 0;
+        if (stall < 1) throw new Refused("Pick which stall's librarian to reroll.");
+        String why = npcba.guild().order(p, mine(me, body), str(body, "enchant"), (int) num(body, "level"), stall);
         if (why != null) throw new Refused(why);
         return me(me);
     }

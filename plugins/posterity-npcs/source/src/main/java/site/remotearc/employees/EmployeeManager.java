@@ -584,7 +584,10 @@ public final class EmployeeManager {
         e.area = job == JobType.CITIZEN ? null : defaultArea(job, at);
         e.storage = job == JobType.COURIER || job == JobType.CITIZEN ? StorageTarget.NONE : defaultStorage(owner, job);   // a courier only carries
         switch (job) {
-            case MINER -> e.filter.addAll(plugin.settings().minerTargets);
+            case MINER -> {
+                e.filter.addAll(plugin.settings().minerTargets);
+                e.roam = plugin.settings().minerRoamDefault;   // moves on by itself once its area is mined out
+            }
             case SMELTER -> e.filter.addAll(plugin.settings().smelterInputs);
             default -> { }
         }
@@ -713,17 +716,34 @@ public final class EmployeeManager {
 
     /**
      * Why this work area is too big for a worker on a daily wage (farmers and
-     * ranchers: paid by the day, not the crop, so a huge field would be a
-     * bargain), or null if it's fine. Its limit is the area it gets when hired.
+     * ranchers: paid by the day, not the crop), or null if it's fine. The
+     * limit is {@code npcba.wage-max-area.<job>} blocks a side: 48 for
+     * farmers, so a day's wage buys a proper field; for ranchers the area
+     * they get when hired. Never more than the job's own max-area-size.
      */
     public String wageAreaTooBig(Employee e, site.remotearc.employees.util.WorkArea area) {
         if (e.contract == null || area == null || plugin.npcba() == null) return null;
         var c = plugin.npcba().guild().contractOf(e);
         if (c == null || !c.wage) return null;
-        int side = plugin.settings().job(e.job).areaRadius() * 2 + 1;
+        int side = wageAreaSide(e.job);
         if (area.width() <= side && area.length() <= side) return null;
         return "That area is " + area.width() + "x" + area.length() + ": a " + e.job.display().toLowerCase(java.util.Locale.ROOT)
                 + " on a daily wage works at most " + side + "x" + side + ".";
+    }
+
+    /** The biggest work area side this employee may have: its job's, or less on a daily wage. */
+    public int maxAreaSide(Employee e) {
+        int max = plugin.settings().job(e.job).maxAreaSize();
+        var c = e.contract == null || plugin.npcba() == null ? null : plugin.npcba().guild().contractOf(e);
+        return c != null && c.wage ? Math.min(max, wageAreaSide(e.job)) : max;
+    }
+
+    /** The biggest work area side a worker on a daily wage gets (see wageAreaTooBig). */
+    public int wageAreaSide(JobType job) {
+        Settings.JobSettings js = plugin.settings().job(job);
+        int hired = js.areaRadius() * 2 + 1;
+        int side = plugin.getConfig().getInt("npcba.wage-max-area." + job.key(), job == JobType.FARMER ? 48 : hired);
+        return Math.max(hired, Math.min(js.maxAreaSize(), side));
     }
 
     /**

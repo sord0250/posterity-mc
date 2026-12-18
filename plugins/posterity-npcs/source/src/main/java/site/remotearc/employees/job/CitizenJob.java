@@ -24,6 +24,8 @@ final class CitizenJob implements Job {
 
     @Override
     public Task next(Worker w) {
+        Task away = Distractions.keepAway(w);   // someone building close by, or who asked for room: out of their way first
+        if (away != null) return away;
         Location home = w.e.home;
         if (w.e.house != null && w.e.house.bukkitWorld() != null) {
             var b = w.e.house.bed;

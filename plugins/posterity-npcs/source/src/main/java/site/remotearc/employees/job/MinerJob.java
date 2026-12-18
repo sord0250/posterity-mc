@@ -62,7 +62,8 @@ final class MinerJob implements Job {
         for (List<BlockPos> list : found.values()) all.addAll(list);
         all.sort((p, q) -> Double.compare(p.distanceSq(mx, my, mz), q.distanceSq(mx, my, mz)));
         BlockPos unreached = null;
-        int checked = 0, gaveUp = 0;
+        int checked = 0, gaveUp = 0, waiting = 0;
+        boolean cut = false;
         for (BlockPos p : all) {
             if (attempts.getOrDefault(p, 0) >= MAX_ATTEMPTS) {
                 gaveUp++;
@@ -70,26 +71,35 @@ final class MinerJob implements Job {
             }
             if (w.isUnreachable(p)) {
                 if (unreached == null) unreached = p;
+                waiting++;
                 continue;
             }
             if (!world.isChunkLoaded(p.x() >> 4, p.z() >> 4)) continue;
             Block b = p.block(world);
             if (!wanted(w, b, a, xray)) {
                 forget(p);
-                if (++checked > 200) break;
+                if (++checked > 200) {
+                    cut = true;
+                    break;
+                }
                 continue;
             }
             attempts.merge(p, 1, Integer::sum);
             return new MineTask(world, p, x -> wanted(w, x, a, xray), MinerJob::mined, "Mining " + Items.name(b.getType()));
         }
-        if (firstPassDone && all.isEmpty() && w.e.roam && w.cooldownReady("roam", 20 * 60)) {
+        // Nothing left it can get to: only blocks it already gave up on (or none at all). Before, a few unreachable
+        // ores kept it here for good, as they were never "all gone".
+        if (firstPassDone && unreached == null && !cut && w.e.roam && w.cooldownReady("roam", 20 * 60)) {
             if (roam(w)) return null;
         }
         if (!firstPassDone) idle = "Surveying the area for " + filterName(w) + " (" + queue.size() + " chunks to go)";
         else if (unreached == null && gaveUp > 0) idle = "Gave up on " + gaveUp + " block" + (gaveUp == 1 ? "" : "s")
                 + " it couldn't get to; nothing else in sight";
-        else if (unreached != null) idle = "Can't get to the " + Items.name(unreached.block(world).getType()) + " it found"
-                + (Ground.buildingBlocks(w) == 0 ? " (has no stone to climb with)" : "") + "; trying again soon";
+        else if (unreached != null) idle = (waiting == 1 ? "No way to the " + Items.name(unreached.block(world).getType()) + " it found"
+                : "No way to the " + waiting + " ores it found")
+                + (Ground.buildingBlocks(w) == 0 ? " (it has no stone to climb with: give it some cobblestone)"
+                : " (water, lava, blocks it won't dig, or past its area's edge)")
+                + "; tries each " + MAX_ATTEMPTS + " times, a minute apart, then skips it";
         else idle = "No " + filterName(w) + " left in sight" + (xray ? "" : " (it only finds what's open to caves)");
         return null;
     }
@@ -120,6 +130,8 @@ final class MinerJob implements Job {
             }
             WorkArea next = WorkArea.of(base.world(), base.minX() + dx, base.minY(), base.minZ() + dz, base.maxX() + dx, base.maxY(), base.maxZ() + dz);
             if (!generated(world, next)) continue;
+            // An NPCBA miner doesn't wander toward another kingdom's Core (it couldn't mine there anyway).
+            if (w.nearForeignCore((next.minX() + next.maxX()) / 2, (next.minZ() + next.maxZ()) / 2)) continue;
             w.plugin().manager().events().add(w.e.owner, w.e.name, "Mined out its area; moving on to " + next.describe(), false);
             w.plugin().manager().setArea(w.e, next);   // resets the survey and brings its home along
             idle = "Moving on to new ground";

@@ -41,11 +41,11 @@ final class EmployeesCommand implements TabExecutor {
     private static final Pattern MC_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private static final List<String> SUBS = List.of("plan", "help", "hire", "list", "info", "fire", "rename", "skin", "area",
             "storage", "pause", "resume", "move", "jobs", "filter", "supply", "herd", "build", "blueprints", "board", "chests",
-"sell", "market", "hangouts", "zone", "toggle", "follow", "stay", "roam", "avatar", "avatars", "trades", "craft", "presets", "report", "profit", "route", "repair", "trust", "untrust", "manage", "pauseall", "resumeall", "toggleall", "link", "unlink", "debug", "stalls", "house", "home", "homes");
+"sell", "market", "hangouts", "zone", "toggle", "follow", "stay", "roam", "avatar", "avatars", "trades", "craft", "presets", "report", "profit", "route", "repair", "trust", "untrust", "manage", "pauseall", "resumeall", "toggleall", "link", "unlink", "debug", "stalls", "house", "home", "homes", "room");
     /** Subcommands that don't name an employee. */
     private static final List<String> GLOBAL = List.of("plan", "help", "hire", "list", "jobs", "blueprints", "board", "chests", "market",
             "hangouts", "pauseall", "resumeall", "toggleall", "link", "unlink", "menu", "avatars", "presets", "report", "profit", "trust",
-            "untrust", "manage", "homes");
+            "untrust", "manage", "homes", "room");
     private static final List<String> ADMIN_SUBS = List.of("all", "reload", "config", "unlock", "lock", "greeter");
 
     private record Corners(UUID employee, BlockPos a, BlockPos b, String world) {}
@@ -86,6 +86,11 @@ final class EmployeesCommand implements TabExecutor {
             case "chests", "chest" -> jobs.chests(s, label, args);
             case "market", "shop", "merchant" -> jobs.market(s, label, args);
             case "hangouts", "hangout" -> hangouts(s, args);
+            case "room", "space" -> {   // citizens keep their distance from you for a while (off: call them back)
+                if (!(s instanceof Player p)) return true;
+                if (plugin.citizens() == null) Msg.error(p, "Citizens are off on this server.");
+                else plugin.citizens().roomCommand(p, args.length > 1 ? args[1] : null);
+            }
             case "pauseall", "resumeall", "toggleall" -> pauseAll(s, sub);
             case "plan" -> {
                 if (!(s instanceof Player p)) return true;

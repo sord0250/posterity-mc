@@ -104,6 +104,16 @@
   .card .units { color:var(--text); font-size:15px; }
   .card input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
   .card input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .ores { margin:14px 0 0; padding:12px 14px; border-radius:12px; background:rgba(143,180,217,.07); border:1px solid rgba(143,180,217,.35); }
+  .ores.need { border-color:var(--warn); background:rgba(255,179,71,.08); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:999px; padding:6px 12px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .chip small { color:var(--dim); font-weight:500; margin-left:4px; }
+  .chip:hover { border-color:var(--accent); }
+  .chip.on { background:rgba(143,180,217,.22); border-color:#8fb4d9; box-shadow:inset 0 0 0 1px #8fb4d9; }
+  .chip.on::before { content:"✓ "; color:var(--ok); }
+  .chip.all { background:none; border-style:dashed; color:var(--dim); }
+  select { padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
   .mini { width:20px; height:20px; border-radius:50%; flex:none; background:radial-gradient(circle at 35% 30%, #fff2b8, var(--gold) 40%, var(--gold2) 75%, var(--gold-dark)); box-shadow:0 0 8px rgba(255,200,61,.5); }
 
   button.go {
@@ -231,6 +241,7 @@
   };
   const look = k => LOOK[k] || ['👷','#ffc83d'];
   let me = null, jobs = null, pick = null, busy = false;
+  const oreSel = new Set();   // a miner's ores, ticked before hiring
 
   async function call(name, body) {
     const opts = body ? { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Arc-Map':'1' }, body:JSON.stringify(body) } : {};
@@ -288,6 +299,7 @@
       const c = me.contracts.find(x => !before.has(x.id));
       const [ico] = look(j.key);
       const facts = c ? [['Job', `${ico} ${esc(j.name)}`], ['Paid', `${c.paid} coins`], ['Buys', `${fmt(c.units)} ${esc(c.unit)}`], ['Coins left on you', me.online ? me.coins : '–']] : [];
+      if (c && c.ores) facts.push(['Mines', esc(c.ores)]);
       let title = `${esc(j.name)} hired!`, next = '';
       if (c && c.state === 'queued') {
         title = 'You\'re in the queue!';
@@ -339,13 +351,26 @@
     let html = `<div class="picked"><div class="top"><span class="ico">${ico}</span><div><h2>${esc(j.name)}</h2><div class="dim">${esc(j.description)}</div></div></div>`;
     if (j.daily) html += `<p class="dim" style="margin:14px 0 0">💰 Paid a <b style="color:var(--text)">daily wage of ${fmt(j.wage)} coins</b> for every Minecraft day on duty
       (20 minutes while it's working; resting while nobody's online doesn't count). Up to ${jobs.maxDays} days at a time; top up to add days, and unused days come back if you cancel.</p>`;
+    const ores = j.ores || null, picked = ores ? ores.filter(o => oreSel.has(o.key)) : [];
+    const blocked = ores && !picked.length;   // a miner needs its ores picked first
+    if (ores) html += `<div class="ores${blocked ? ' need' : ''}"><b>⛏ Which ores should they mine?</b> <span class="dim">Tick one or more: the miner only digs those
+      (stone and deepslate kinds both). Diamonds and ancient debris are never mined.</span>
+      <div class="chips">${ores.map(o => `<button class="chip${oreSel.has(o.key) ? ' on' : ''}" data-ore="${o.key}">${esc(o.name)}<small>${fmt(o.perCoin)} a coin</small></button>`).join('')}
+      <button class="chip all" data-ore="*">${picked.length === ores.length ? 'Clear' : 'Tick all'}</button></div></div>`;
+    // What a miner's coins buy depends on the ores picked (iron is 32 a coin, coal 64...).
+    const oreAmount = coins => {
+      const ps = picked.map(o => o.perCoin), lo = Math.min(...ps), hi = Math.max(...ps);
+      const what = picked.length === 1 ? `${esc(picked[0].name.toLowerCase())} ore` : 'ore blocks';
+      return lo === hi ? `${fmt(coins * lo)} ${what}` : `${fmt(coins * lo)} to ${fmt(coins * hi)} ${what}, by the mix`;
+    };
+    const hireText = c => blocked ? 'Pick ores first' : `Hire for ${c} coins`;
     html += '<div class="cards">';
     const tiers = j.daily ? jobs.daySizes : jobs.sizes;
     tiers.forEach((s, i) => {
       const c = j.daily ? Math.max(jobs.minCoins, Math.ceil(s.days * j.wage - 1e-9)) : s.coins;
-      const amount = j.daily ? `${s.days} days on duty` : `${fmt(s.coins * j.unitsPerCoin)} ${esc(j.unit)}`;
+      const amount = j.daily ? `${s.days} days on duty` : picked.length ? oreAmount(s.coins) : `${fmt(s.coins * j.unitsPerCoin)} ${esc(j.unit)}`;
       html += `<div class="card t${i}"><h4>${s.label}</h4>${coinsTag(c)}<div class="units">${amount}</div>
-        <button class="go" ${j.daily ? `data-days="${s.days}"` : `data-coins="${s.coins}"`} data-label="${s.label}">Hire for ${c} coins</button></div>`;
+        <button class="go" ${blocked ? 'disabled' : ''} ${j.daily ? `data-days="${s.days}"` : `data-coins="${s.coins}"`} data-label="${s.label}">${hireText(c)}</button></div>`;
     });
     html += `<div class="card exact"><h4>Exact amount</h4><input id="exact" type="number" min="1" ${j.daily ? `max="${jobs.maxDays}"` : ''} step="1" placeholder="How many ${j.daily ? 'days' : esc(j.unit)}?">
       <div class="coins" id="exactCoins">–</div><div class="units dim" id="exactUnits">Type how much work you want; the price rounds up to whole coins (at least ${jobs.minCoins}).</div>
@@ -354,29 +379,42 @@
       html += `<div class="card bp"><h4>🏛 ${esc(b.name)}</h4>${coinsTag(b.coins)}<div class="units">up to ${b.blocks} blocks placed</div><div class="dim">The most it can cost: unused coins come back.</div>
         <button class="go" data-blueprint="${esc(b.name)}">Hire for ${b.coins} coins</button></div>`;
     }
+    const typed = $('exact') ? $('exact').value : '';
     $('sizes').innerHTML = html + '</div></div>';
+    document.querySelectorAll('#sizes .chip[data-ore]').forEach(b => b.onclick = () => {
+      const k = b.dataset.ore;
+      if (k === '*') { if (picked.length === ores.length) oreSel.clear(); else ores.forEach(o => oreSel.add(o.key)); }
+      else if (oreSel.has(k)) oreSel.delete(k); else oreSel.add(k);
+      renderSizes();
+    });
+    const oreBody = ores ? { ores:[...oreSel] } : {};
+    const oreWhat = ores ? ` Mining ${picked.map(o => o.name.toLowerCase()).join(', ')}.` : '';
     document.querySelectorAll('#sizes button.go[data-coins]').forEach(b => b.onclick = () =>
-      hire(j, { job:j.key, coins:+b.dataset.coins, label:b.dataset.label }, `${b.dataset.label} contract.`));
+      hire(j, { job:j.key, coins:+b.dataset.coins, label:b.dataset.label, ...oreBody }, `${b.dataset.label} contract.${oreWhat}`));
     document.querySelectorAll('#sizes button.go[data-days]').forEach(b => b.onclick = () =>
       hire(j, { job:j.key, units:+b.dataset.days, label:b.dataset.label }, `${b.dataset.label} contract: ${b.dataset.days} days.`));
     document.querySelectorAll('#sizes button.go[data-blueprint]').forEach(b => b.onclick = () =>
       hire(j, { job:j.key, blueprint:b.dataset.blueprint }, `To build ${b.dataset.blueprint}.`));
     const ex = $('exact');
+    ex.value = typed;
     ex.oninput = () => {
       const u = Math.ceil(+ex.value || 0);
       const c = u > 0 ? Math.max(jobs.minCoins, Math.ceil(u / j.unitsPerCoin - 1e-9)) : 0;
       $('exactCoins').innerHTML = c ? `<span class="mini"></span>${c}<small>coins</small>` : '–';
       $('exactUnits').textContent = u > 0 ? (j.daily && u > jobs.maxDays ? `At most ${jobs.maxDays} days.` : `${u} ${j.daily ? 'days on duty' : j.unit}`) : 'Type how much work you want.';
       if (j.daily && u > jobs.maxDays) { $('exactGo').disabled = true; return; }
-      $('exactGo').disabled = !c; $('exactGo').textContent = c ? `Hire for ${c} coins` : 'Hire';
+      $('exactGo').disabled = !c || blocked; $('exactGo').textContent = c ? hireText(c) : 'Hire';
     };
-    $('exactGo').onclick = () => hire(j, { job:j.key, units:Math.ceil(+ex.value), label:'Exact amount' },
-      `Exact amount: ${Math.ceil(+ex.value)} ${j.daily ? 'days' : j.unit}.`);
+    if (typed) ex.oninput();
+    $('exactGo').onclick = () => hire(j, { job:j.key, units:Math.ceil(+ex.value), label:'Exact amount', ...oreBody },
+      `Exact amount: ${Math.ceil(+ex.value)} ${j.daily ? 'days' : j.unit}.${oreWhat}`);
   }
 
   // ── contracts tab ────────────────────────────────────
   function renderContracts() {
     const el = $('contracts');
+    const kept = {};   // what's typed or picked survives the 10-second refresh
+    el.querySelectorAll('input[id], select[id]').forEach(i => kept[i.id] = i.value);
     if (!me.contracts.length) {
       el.innerHTML = `<div class="panel" style="text-align:center;padding:36px"><div style="font-size:40px">📜</div><h2 style="margin:8px 0">No contracts yet</h2>
         <p class="dim">Hire someone on the Hire tab and they'll show up here.</p><button class="go" style="padding:10px 22px" id="toHire">Hire a worker</button></div>`;
@@ -393,12 +431,17 @@
         : `<b>${fmt(c.done)}</b> of ${fmt(c.units)} ${esc(c.unit)} · <b>${fmt(c.charged)}</b> of ${c.paid} coins used`;
       let extra = '';
       if (c.job === 'trader' && c.state === 'active') {
+        const stalls = c.stalls || [];
+        const opts = stalls.map(s => `<option value="${s.n}" ${s.why ? 'disabled' : ''}>${esc(s.text)}${s.why ? ' (can\'t)' : ''}</option>`).join('');
         extra = `<div class="row"><span class="dim">📚 Order a book:</span><input id="en-${c.id}" placeholder="mending" size="12"><input id="lv-${c.id}" type="number" min="1" max="5" value="1" style="width:64px">
-          <button class="alt" data-order="${c.id}">Order</button></div><div class="dim" style="margin-top:4px">1 coin · top level 2 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 3 · paid only when bought</div>`
+          <select id="st-${c.id}"><option value="">Which stall?</option>${opts}</select>
+          <button class="alt" data-order="${c.id}">Order</button></div><div class="dim" style="margin-top:4px">1 coin · top level 2 · mending, silk touch, fortune III, looting III, unbreaking III, efficiency V 3 · paid only when bought</div>
+          <div class="dim">Only the librarian in the stall you pick gets rerolled, and only if nobody has traded with it yet. Every other villager is left alone.</div>`
+          + (stalls.length ? '' : `<div class="dim">No stalls yet: set them up in the game (right-click the trader, Trading hall).</div>`)
           + (c.orders.length ? `<div class="dim">Waiting for: ${c.orders.map(esc).join(', ')}</div>` : '');
       }
       return `<div class="panel contract"><div class="head"><div class="ico" style="box-shadow:inset 0 0 0 1px ${col}">${ico}</div>
-          <div><h3>${who}</h3><div class="dim">${esc(c.label)}</div></div><span class="state ${c.state}">${label}</span></div>
+          <div><h3>${who}</h3><div class="dim">${esc(c.label)}${c.ores ? ` · ⛏ ${esc(c.ores)}` : ''}</div></div><span class="state ${c.state}">${label}</span></div>
         <div class="bar"><i style="width:${pct}%"></i></div><div>${state}</div>${extra}
         <div class="row"><input id="tu-${c.id}" type="number" min="1" value="${c.unit.includes('days') && c.job !== 'bodyguard' ? 3 : 5}" style="width:80px"><button class="alt" data-topup="${c.id}">➕ Top up (coins)</button>
         <button class="danger" data-cancel="${c.id}">${c.state === 'queued' ? 'Leave the queue' : 'End contract'}</button></div></div>`;
@@ -413,7 +456,18 @@
           if (r) popup({ kind:'good', icon:'✓', title:'Contract ended', body:'Unused coins are on their way to your mailbox (<span class="cmd">/npcba mailbox</span>).' });
         } }] });
     });
-    el.querySelectorAll('[data-order]').forEach(b => b.onclick = () => act('order', { id:b.dataset.order, enchant:$('en-' + b.dataset.order).value.trim().replace(/ /g, '_'), level:+$('lv-' + b.dataset.order).value }, 'Ordered.'));
+    for (const [id, v] of Object.entries(kept)) { const i = $(id); if (i && v !== '' && (i.tagName !== 'SELECT' || [...i.options].some(o => o.value === v && !o.disabled))) i.value = v; }
+    el.querySelectorAll('[data-order]').forEach(b => b.onclick = () => {
+      const id = b.dataset.order, c = me.contracts.find(x => x.id === id);
+      const enchant = $('en-' + id).value.trim().replace(/ /g, '_'), level = +$('lv-' + id).value, stall = +$('st-' + id).value;
+      if (!enchant) { toast('Type an enchantment, such as mending.', true); return; }
+      if (!stall) { toast('Pick which stall to reroll.', true); return; }
+      const st = (c?.stalls || []).find(s => s.n === stall);
+      popup({ kind:'ask', icon:'?', title:`Reroll stall ${stall}?`,
+        body:`${esc(c?.worker || 'The trader')} rerolls <b>only</b> the villager in stall ${stall} until it sells ${esc(enchant.replace(/_/g, ' '))} ${level}.`
+          + (st ? `<br><br><span class="dim">${esc(st.text)}</span>` : '') + '<br><br>Any trades it has now are lost. Nobody else is touched.',
+        buttons:[{ label:'Cancel', cls:'alt' }, { label:'Yes, order it', cls:'go', run:() => act('order', { id, enchant, level, stall }, 'Ordered.') }] });
+    });
   }
 
   // ── roster tab ───────────────────────────────────────
@@ -456,7 +510,10 @@
     try { me = await call('me'); purse(); renderContracts(); renderMe(); } catch (e) { if (e.message !== 'signed out') toast(e.message, true); }
   }
   refresh().then(loadJobs).catch(e => toast(e.message, true));
-  setInterval(() => { if ($('veil').hidden) refresh(); }, 10000);
+  setInterval(() => {   // not while a popup is open or something on the contracts tab is being typed in
+    const typing = document.activeElement && $('contracts').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName);
+    if ($('veil').hidden && !typing) refresh();
+  }, 10000);
 })();
 </script>
 </body>

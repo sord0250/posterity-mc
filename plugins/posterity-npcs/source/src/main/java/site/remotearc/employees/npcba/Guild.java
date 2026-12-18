@@ -5,6 +5,7 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Registry;
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -20,6 +21,7 @@ import site.remotearc.employees.Personality;
 import site.remotearc.employees.Skin;
 import site.remotearc.employees.gui.Describe;
 import site.remotearc.employees.job.JobType;
+import site.remotearc.employees.job.Stalls;
 import site.remotearc.employees.storage.StorageTarget;
 import site.remotearc.employees.util.Items;
 import site.remotearc.employees.util.Msg;
@@ -112,6 +114,8 @@ public final class Guild {
         public long created, started;
         /** Enchantment orders waiting: "mending 1", "fortune 3". */
         public final List<String> orders = new ArrayList<>();
+        /** Miners: the ore kinds picked when hiring ("iron", "nether_gold"); empty = every ore. */
+        public final List<String> ores = new ArrayList<>();
 
         Contract(String id, UUID owner, JobType job) {
             this.id = id;
@@ -229,6 +233,58 @@ public final class Guild {
      */
     public double oreWeight(org.bukkit.Material ore) {
         return pieceRate(JobType.MINER) / orePerCoin(oreKind(ore));
+    }
+
+    /** The ore kinds a miner can be hired for, in this order: every ore but diamonds and debris (those stay for players). */
+    public static final List<String> ORE_KINDS = List.of("coal", "copper", "iron", "gold", "redstone", "lapis", "emerald",
+            "nether_quartz", "nether_gold");
+
+    /** "iron" -> "Iron", "nether_quartz" -> "Nether quartz". */
+    public static String oreName(String kind) {
+        String n = kind.replace('_', ' ');
+        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
+    }
+
+    /** Ore blocks of one kind a coin buys from a miner, for the hiring page. */
+    public double orePrice(String kind) {
+        return orePerCoin(kind);
+    }
+
+    /** The ore blocks for these kinds (stone and deepslate ones both); every ore a miner may mine for none. */
+    public static Set<org.bukkit.Material> oreBlocks(Collection<String> kinds) {
+        Set<org.bukkit.Material> out = java.util.EnumSet.noneOf(org.bukkit.Material.class);
+        for (org.bukkit.Material m : site.remotearc.employees.util.MaterialList.ORES) {
+            String k = oreKind(m);
+            if (ORE_KINDS.contains(k) && (kinds.isEmpty() || kinds.contains(k))) out.add(m);
+        }
+        return out;
+    }
+
+    /** Ore kinds from what a player typed or ticked ("Iron", "deepslate_iron_ore", "quartz"); null if one isn't an ore a miner mines. */
+    public static List<String> parseOres(Collection<String> typed) {
+        List<String> out = new ArrayList<>();
+        for (String t : typed) {
+            if (t == null || t.isBlank()) continue;
+            String k = t.toLowerCase(Locale.ROOT).trim().replace(' ', '_');
+            if (k.equals("all") || k.equals("ores") || k.equals("all_ores")) return new ArrayList<>();
+            if (k.startsWith("deepslate_")) k = k.substring("deepslate_".length());
+            if (k.endsWith("_ore")) k = k.substring(0, k.length() - "_ore".length());
+            if (k.equals("quartz")) k = "nether_quartz";
+            if (k.equals("lapis_lazuli")) k = "lapis";
+            if (!ORE_KINDS.contains(k)) return null;
+            if (!out.contains(k)) out.add(k);
+        }
+        if (out.size() == ORE_KINDS.size()) out.clear();   // every one: the same as all
+        return out;
+    }
+
+    /** "iron and gold", or "every ore" for an empty list. */
+    public static String oresText(List<String> kinds) {
+        if (kinds.isEmpty()) return "every ore (but diamonds and debris)";
+        List<String> names = new ArrayList<>();
+        for (String k : kinds) names.add(k.replace('_', ' '));
+        if (names.size() == 1) return names.get(0);
+        return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.get(names.size() - 1);
     }
 
     /** Other prices within the job, for the hiring menus: "iron and gold: 32, emerald: 16", or "". */
@@ -574,7 +630,13 @@ public final class Guild {
      * Returns null on success, or why not.
      */
     public String hire(Player p, JobType job, double units, String label) {
+        return hire(p, job, units, label, List.of());
+    }
+
+    /** As above; {@code ores}: for a miner, the ore kinds it looks for (see {@link #ORE_KINDS}; empty = every ore). */
+    public String hire(Player p, JobType job, double units, String label, List<String> ores) {
         if (job == null || !job.isWork()) return "That isn't a job the NPCBA hires out.";
+        if (ores == null) return "Pick ores from: " + String.join(", ", ORE_KINDS) + ".";
         if (units <= 0 || Double.isNaN(units) || units > 1_000_000) return "Pick an amount of work.";
         long now = System.currentTimeMillis();
         Long last = lastHire.get(p.getUniqueId());
@@ -601,6 +663,7 @@ public final class Guild {
         c.units = c.wage ? coins / wagePerDay(job) : units;   // whole coins buy a little more than asked, never less
         c.label = label;
         c.created = now;
+        if (job == JobType.MINER) c.ores.addAll(ores);
         contracts.put(c.id, c);
         demand.add(new long[]{now, job.ordinal()});
         dirty = true;
@@ -611,7 +674,8 @@ public final class Guild {
                     + " is busy: you're number <white>" + queuePosition(c) + "</white> in the queue. You'll hear when one is free;"
                     + " leaving the queue gives the coins back.");
         }
-        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + fmt(c.units) + " " + unit(c) + ").");
+        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + fmt(c.units) + " " + unit(c)
+                + (job == JobType.MINER ? ", " + oresText(c.ores) : "") + ").");
         return null;
     }
 
@@ -637,6 +701,10 @@ public final class Guild {
         for (int n = 2; mgr.nameTaken(p.getUniqueId(), name); n++) name = c.worker + n;
         Employee e = mgr.hire(p.getUniqueId(), c.job, name, at);
         e.contract = c.id;
+        if (c.job == JobType.MINER && !c.ores.isEmpty()) {
+            e.filter.clear();
+            e.filter.addAll(oreBlocks(c.ores));
+        }
         if (m != null) {
             e.skin = m.skin;
             e.personality = m.personality;
@@ -650,7 +718,8 @@ public final class Guild {
         dirty = true;
         Msg.send(p, "<gold>" + e.name + " the " + c.job.display().toLowerCase(Locale.ROOT) + " is here.</gold> <gray>They work the area round this spot."
                 + " Right-click them to change their work area or where they deliver. The contract ends after <white>" + fmt(c.units) + " "
-                + unit(c) + "</white>; unused coins come back.");
+                + unit(c) + "</white>; unused coins come back."
+                + (c.job == JobType.MINER ? " They look for <white>" + oresText(c.ores) + "</white> (change it in their menu: Filter)." : ""));
         return null;
     }
 
@@ -794,8 +863,53 @@ public final class Guild {
         return k == null ? null : Registry.ENCHANTMENT.get(k);
     }
 
-    /** Orders a book from a trader on contract: it rerolls a fresh librarian until it sells it. Null on success, or why not. */
+    /** Orders a book with no stall named: the trader's only stall, or none (it asks which). */
     public String order(Player p, Contract c, String enchant, int level) {
+        return order(p, c, enchant, level, 0);
+    }
+
+    /**
+     * Why an NPCBA book order can't go on this stall (0-based), or null if it
+     * can. It has to be a librarian's (lectern) stall with no order yet, and
+     * its villager, if it has one, must never have been traded with: that's
+     * the only kind the game lets anyone reroll, and the one that gets rerolled.
+     */
+    public String stallProblem(Employee e, int i) {
+        if (i < 0 || i >= e.stalls.size()) return "There's no stall " + (i + 1) + ".";
+        Employee.Stall st = e.stalls.get(i);
+        World w = stallWorld(e);
+        if (w == null || !w.isChunkLoaded(st.stand.x() >> 4, st.stand.z() >> 4)) return "Stall " + (i + 1) + " isn't loaded right now.";
+        if (st.want != null) return "Stall " + (i + 1) + " is already looking for " + st.want + ".";
+        if (Stalls.profession(w, st) != Villager.Profession.LIBRARIAN) return "Stall " + (i + 1) + " isn't a librarian's stall (a lectern).";
+        Villager v = Stalls.inStallPublic(w, st);
+        if (v != null && v.getVillagerExperience() > 0) return "Stall " + (i + 1) + "'s villager has been traded with, so its trades are locked.";
+        return null;
+    }
+
+    /** The world a trader's stalls are in: where it is. */
+    private static World stallWorld(Employee e) {
+        return e.location != null ? e.location.getWorld() : e.home != null ? e.home.getWorld() : null;
+    }
+
+    /** "Stall 2: librarian, never traded (gets rerolled)" for the website's stall picker. */
+    public String stallText(Employee e, int i) {
+        Employee.Stall st = e.stalls.get(i);
+        World w = stallWorld(e);
+        if (w == null || !w.isChunkLoaded(st.stand.x() >> 4, st.stand.z() >> 4)) return "Stall " + (i + 1) + ": not loaded";
+        Villager.Profession job = Stalls.profession(w, st);
+        Villager v = Stalls.inStallPublic(w, st);
+        String who = v == null ? "empty (a villager gets brought in)" : v.getVillagerExperience() > 0 ? "traded with (locked)"
+                : "never traded (its trades get rerolled)";
+        return "Stall " + (i + 1) + ": " + (job == null ? "no job" : job.getKey().getKey()) + ", " + who
+                + (st.want != null ? ", looking for " + st.want : "");
+    }
+
+    /**
+     * Orders a book from a trader on contract: it rerolls the librarian in the
+     * stall you pick (1 = the first; 0 = not given) until it sells it. Only that
+     * stall's villager is ever rerolled. Null on success, or why not.
+     */
+    public String order(Player p, Contract c, String enchant, int level, int stall) {
         if (c == null || !c.owner.equals(p.getUniqueId())) return "That isn't your contract.";
         if (c.job != JobType.TRADER || c.state != State.ACTIVE) return "Only a trader at work can take enchantment orders.";
         Enchantment en = enchantment(enchant);
@@ -807,18 +921,27 @@ public final class Guild {
         if (left < cost) return "That order costs " + Coins.text(cost) + " and the contract has " + fmt(left) + " left: top it up first.";
         Employee e = plugin.manager().byId(c.employee);
         if (e == null) return "The trader isn't here.";
-        String want = en.getKey().getKey() + " " + level;
-        for (Employee.Stall st : e.stalls) {
-            if (st.want == null) {
-                st.want = want;
-                c.orders.add(want);
-                plugin.manager().markDirty();
-                dirty = true;
-                return null;
+        if (e.stalls.isEmpty()) return e.name + " has no stalls yet: set one up in their menu (Trading hall).";
+        if (stall <= 0) {
+            if (e.stalls.size() > 1) {
+                List<String> ok = new ArrayList<>();
+                for (int i = 0; i < e.stalls.size(); i++) if (stallProblem(e, i) == null) ok.add(String.valueOf(i + 1));
+                return "Which stall should " + e.name + " reroll? " + (ok.isEmpty() ? "None can take an order right now (a librarian's stall"
+                        + " with no order, its villager never traded with)." : "Stall " + String.join(" or ", ok) + ".");
             }
+            stall = 1;
         }
-        return e.stalls.isEmpty() ? e.name + " has no stalls yet: set one up in their menu (Trading hall)."
-                : "Every stall of " + e.name + "'s already has an order. Wait for one to come in.";
+        String why = stallProblem(e, stall - 1);
+        if (why != null) return why;
+        String want = en.getKey().getKey() + " " + level;
+        Employee.Stall st = e.stalls.get(stall - 1);
+        st.want = want;
+        c.orders.add(want);
+        plugin.manager().markDirty();
+        dirty = true;
+        if (e.worker != null) e.worker.interrupt();
+        plugin.getLogger().info(p.getName() + " ordered " + want + " from " + e.name + ", stall " + stall + ".");
+        return null;
     }
 
     /**
@@ -885,7 +1008,8 @@ public final class Guild {
     public String describe(Contract c) {
         String who = c.worker == null ? "A " + c.job.display().toLowerCase(Locale.ROOT) : Describe.esc(c.worker) + " the " + c.job.display().toLowerCase(Locale.ROOT);
         return switch (c.state) {
-            case QUEUED -> who + ": queued, number " + queuePosition(c) + " (" + Coins.text(c.paid) + " held)";
+            case QUEUED -> who + ": queued, number " + queuePosition(c) + " (" + Coins.text(c.paid) + " held)"
+                    + (c.job == JobType.MINER && !c.ores.isEmpty() ? ", for " + oresText(c.ores) : "");
             case READY -> who + ": waiting for you to start them (/npcba start " + c.worker + ")";
             case ACTIVE -> who + ": " + fmt(Math.min(c.done, c.units)) + " of " + fmt(c.units) + " " + unit(c) + ", "
                     + fmt(c.charged(this)) + " of " + c.paid + " coins used";
@@ -932,6 +1056,7 @@ public final class Guild {
                     c.created = s.getLong("created");
                     c.started = s.getLong("started");
                     c.orders.addAll(s.getStringList("orders"));
+                    c.ores.addAll(s.getStringList("ores"));
                     contracts.put(id, c);
                 } catch (RuntimeException ex) {
                     plugin.getLogger().warning("Skipping a damaged NPCBA contract " + id + ": " + ex);
@@ -979,6 +1104,7 @@ public final class Guild {
             y.set(k + ".created", c.created);
             if (c.started > 0) y.set(k + ".started", c.started);
             if (!c.orders.isEmpty()) y.set(k + ".orders", c.orders);
+            if (!c.ores.isEmpty()) y.set(k + ".ores", c.ores);
         }
         List<String> d = new ArrayList<>();
         for (long[] x : demand) d.add(x[0] + ":" + JobType.values()[(int) x[1]].name());
