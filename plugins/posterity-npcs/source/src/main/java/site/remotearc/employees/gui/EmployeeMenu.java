@@ -189,13 +189,20 @@ public final class EmployeeMenu extends Menu {
             }
             case RANCHER -> {
                 int herd = e.herdSize > 0 ? e.herdSize : plugin.settings().herdSize;
-                b.add(Dialogs.button("<aqua>Herd size: " + herd, "<gray>Keeps " + herd + " of each kind of animal: breeds up to"
-                        + " it, culls the oldest above it.", pl -> {
-                    run(pl, "herd " + ref(pl, e) + " " + Math.min(200, herd + 1));
+                b.add(Dialogs.button("<aqua>Herd size: " + herd + " <gray>(type)", "<gray>Keeps " + herd + " of each kind of animal: breeds up to"
+                        + " it, culls the oldest above it.\n<yellow>Click, then type the size you want in chat (2 to 200).", pl -> {
+                    String who = ref(pl, e);
+                    Prompt.ask(pl, "How many of each kind of animal should " + e.name + " keep? (2 to 200, now " + herd + ")", text -> {
+                        run(pl, "herd " + who + " " + text.trim());
+                        open(pl);
+                    });
+                }));
+                b.add(Dialogs.button("<aqua>Herd -5", "<gray>Down to " + Math.max(2, herd - 5), pl -> {
+                    run(pl, "herd " + ref(pl, e) + " " + Math.max(2, herd - 5));
                     open(pl);
                 }));
-                b.add(Dialogs.button("<aqua>Herd size -1", null, pl -> {
-                    run(pl, "herd " + ref(pl, e) + " " + Math.max(2, herd - 1));
+                b.add(Dialogs.button("<aqua>Herd +5", "<gray>Up to " + Math.min(200, herd + 5), pl -> {
+                    run(pl, "herd " + ref(pl, e) + " " + Math.min(200, herd + 5));
                     open(pl);
                 }));
             }

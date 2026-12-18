@@ -18,6 +18,7 @@ import org.bukkit.util.Vector;
 import site.remotearc.employees.Employee;
 import site.remotearc.employees.House;
 import site.remotearc.employees.Personality;
+import site.remotearc.employees.citizen.Space;
 import site.remotearc.employees.util.BlockPos;
 import site.remotearc.employees.util.Msg;
 import site.remotearc.employees.util.Pathfinder;
@@ -100,6 +101,8 @@ public final class Distractions {
      */
     static Task relax(Worker w, boolean hangoutFirst) {
         if (!w.e.isLoaded()) return null;
+        Task away = keepAway(w);
+        if (away != null) return away;
         Random r = w.random();
         Personality p = w.e.personality;
         Distraction own = null;
@@ -385,7 +388,7 @@ public final class Distractions {
         }
         for (Player p : w.world().getPlayers()) {
             if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || !inReach(w, p.getLocation().getX(), p.getLocation().getZ())
-                    || inWater(p)) continue;
+                    || inWater(p) || Space.wantsSpace(p)) continue;   // not someone who's building, or asked to be left alone
             double d = p.getLocation().distanceSquared(w.e.location);
             if (d < bestD) {
                 bestD = d;
@@ -403,6 +406,83 @@ public final class Distractions {
 
     private static String aName(String thing) {
         return ("aeiou".indexOf(thing.charAt(0)) >= 0 ? "an " : "a ") + thing;
+    }
+
+    // ── keeping out of the way ────────────────────────────────────────────
+
+    /**
+     * A citizen near someone who wants space (building, or asked for room with
+     * the talk window): a walk to a spot at least {@link Space#KEEP} blocks from
+     * them, or a while standing about if it's already that far. Null otherwise.
+     */
+    static Task keepAway(Worker w) {
+        if (w.e.job != JobType.CITIZEN || !w.e.isLoaded()) return null;
+        Player p = Space.nearest(w.e.location, Space.KEEP + 4);
+        return p == null ? null : GiveRoom.find(w, p);
+    }
+
+    /** A citizen standing right by someone who wants space. */
+    private static boolean crowding(Worker w) {
+        return w.e.job == JobType.CITIZEN && Space.nearest(w.e.location, Space.TOO_CLOSE) != null;
+    }
+
+    /** Steps away from a player who's building or asked for room, then potters about there, out of their way. */
+    static final class GiveRoom extends Distraction {
+        private final Player from;
+        private final Vector to;
+        private boolean there;
+
+        private GiveRoom(Player from, Vector to, int length) {
+            super(length);
+            this.from = from;
+            this.to = to;
+            this.there = to == null;
+            label = null;
+        }
+
+        static GiveRoom find(Worker w, Player p) {
+            Location l = w.e.location, pl = p.getLocation();
+            double dx = l.getX() - pl.getX(), dz = l.getZ() - pl.getZ(), d = Math.sqrt(dx * dx + dz * dz);
+            int length = 20 * (15 + w.random().nextInt(16));
+            if (d >= Space.KEEP) return new GiveRoom(p, null, length);   // far enough already: stays put, doesn't wander over
+            // Straight away from them if it can, otherwise a little to either side.
+            double away = d < 0.5 ? w.random().nextDouble() * Math.PI * 2 : Math.atan2(dz, dx);
+            Pathfinder pf = new Pathfinder(w.world(), BoundingBox.of(l, 32, 12, 32));
+            for (int i = 0; i < 9; i++) {
+                double a = away + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * Math.PI / 6;
+                double dist = Space.KEEP + 2 + w.random().nextInt(5);
+                double x = pl.getX() + Math.cos(a) * dist, z = pl.getZ() + Math.sin(a) * dist;
+                if (!loaded(w.world(), x, z) || !inReach(w, x, z)) continue;
+                Vector spot = pf.snap(x, l.getY(), z);
+                if (spot != null && spot.distanceSquared(pl.toVector()) >= (Space.KEEP - 1) * (Space.KEEP - 1)) return new GiveRoom(p, spot, length);
+            }
+            return new GiveRoom(p, null, length);   // nowhere to go (indoors, walled in): at least it stays still
+        }
+
+        @Override
+        String doing(Worker w) {
+            return there ? "keeping out of " + from.getName() + "'s way" : "making room for " + from.getName();
+        }
+
+        @Override
+        Result step(Worker w) {
+            if (!there) {
+                Worker.Move m = walkNear(w, to, 1.5);
+                if (m == Worker.Move.FAILED) return Result.DONE;
+                if (m == Worker.Move.ARRIVED) there = true;
+                return Result.RUNNING;
+            }
+            if (w.now() % 20 == 0) {
+                if (!from.isOnline() || from.getWorld() != w.world() || !Space.wantsSpace(from)) return Result.DONE;   // they're done: back to normal
+                if (from.getLocation().distanceSquared(w.e.location) < Space.TOO_CLOSE * Space.TOO_CLOSE) return Result.DONE;   // they came closer: off again
+            }
+            if (w.random().nextInt(60) == 0) {
+                Location l = w.e.location;
+                double a = w.random().nextDouble() * Math.PI * 2;
+                w.lookAt(l.getX() + Math.cos(a) * 8, l.getY() + 1.62, l.getZ() + Math.sin(a) * 8);
+            }
+            return Result.RUNNING;
+        }
     }
 
     // ── the distractions ──────────────────────────────────────────────────
@@ -439,6 +519,8 @@ public final class Distractions {
             }
             if (w.now() - started >= length || !w.e.isLoaded()) return Result.DONE;
             if ((w.now() - started) % 20 == 0 && threatened(w)) return Result.DONE;   // back to it: there's trouble
+            // A citizen that's ended up right by someone building (or who asked for room) leaves off and moves away.
+            if ((w.now() - started) % 20 == 10 && !(this instanceof Sleep) && !(this instanceof GiveRoom) && crowding(w)) return Result.DONE;
             return step(w);
         }
 
@@ -770,9 +852,11 @@ public final class Distractions {
         @Override
         Result step(Worker w) {
             if (!mate.isValid() || mate.getWorld() != w.world() || inWater(mate)) return Result.DONE;   // gone for a swim: chat's over
+            if (mate instanceof Player p && Space.wantsSpace(p)) return Result.DONE;   // busy building, or asked for room
             Location at = mate.getLocation();
             double d2 = at.distanceSquared(w.e.location);
             if (d2 > 24 * 24) return Result.DONE;
+            if (greeted && mate instanceof Player && d2 > 6 * 6) return Result.DONE;   // they walked off: let them go, don't trail them
             if (d2 > 3 * 3) {
                 if (!inReach(w, at.getX(), at.getZ()) || walkNear(w, at.toVector(), 2.5, true) == Worker.Move.FAILED) return Result.DONE;
                 return Result.RUNNING;

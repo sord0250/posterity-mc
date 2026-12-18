@@ -11,7 +11,10 @@ import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.scheduler.BukkitTask;
 import site.remotearc.employees.ArcEmployees;
@@ -338,6 +341,51 @@ public final class Citizens implements Listener {
         return ("aeiou".indexOf(s.charAt(0)) >= 0 ? "an " : "a ") + s;
     }
 
+    // ── keeping out of the way ────────────────────────────────────────────
+
+    /** Minutes "Give me some room" lasts ({@code citizens.room-minutes}, 10). */
+    private int roomMinutes() {
+        return Math.max(1, Math.min(120, plugin.getConfig().getInt("citizens.room-minutes", 10)));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent ev) {
+        if (plugin.getConfig().getBoolean("citizens.keep-clear-of-builders", true)) Space.built(ev.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent ev) {
+        if (plugin.getConfig().getBoolean("citizens.keep-clear-of-builders", true)) Space.built(ev.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent ev) {
+        Space.forget(ev.getPlayer().getUniqueId());
+    }
+
+    /** "Give me some room": every citizen near the player steps away and keeps its distance for a while. */
+    private void giveRoom(Player p) {
+        int minutes = roomMinutes();
+        Space.giveRoom(p.getUniqueId(), minutes * 60_000L);
+        int moved = 0;
+        for (Employee c : plugin.manager().all()) {
+            if (c.job != JobType.CITIZEN || !c.isLoaded() || c.worker == null || c.location.getWorld() != p.getWorld()) continue;
+            if (c.location.distanceSquared(p.getLocation()) > 48 * 48) continue;
+            if (c.worker.makeRoom()) moved++;
+        }
+        Msg.send(p, "<gray>Citizens will keep at least " + (int) Space.KEEP + " blocks away from you for " + minutes + " minutes"
+                + (moved > 0 ? " (" + moved + " nearby stepping off now)" : "") + ". <white><click:run_command:/employees room off>[Call them back]</click>");
+    }
+
+    /** /employees room [off]: the same as the talk window's button, from chat. */
+    public void roomCommand(Player p, String mode) {
+        boolean off = mode != null && (mode.equalsIgnoreCase("off") || mode.equalsIgnoreCase("back"));
+        if (off) {
+            Space.callBack(p.getUniqueId());
+            Msg.send(p, "<gray>Citizens can come round again.");
+        } else giveRoom(p);
+    }
+
     // ── talking ───────────────────────────────────────────────────────────
 
     /** The chat: one thing about them, one bit of news. [More news] [Bye], and [Manage] for their rulers. */
@@ -356,6 +404,17 @@ public final class Citizens implements Listener {
         List<Dialogs.Button> b = new ArrayList<>();
         b.add(Dialogs.button("<aqua>More news", null, pl -> talk(pl, e)));
         if (plugin.manager().canManage(p, e)) b.add(Dialogs.button("<yellow>Manage", null, pl -> manage(pl, e)));
+        long room = Space.roomLeft(p.getUniqueId());
+        if (room > 0) {
+            b.add(Dialogs.button("<green>Come round again", "<gray>Citizens are keeping their distance from you for another "
+                    + Math.max(1, room / 60_000) + " min. Click to call that off.", pl -> {
+                Space.callBack(pl.getUniqueId());
+                Msg.send(pl, "<gray>Citizens can come round again.");
+            }));
+        } else {
+            b.add(Dialogs.button("<white>Give me some room", "<gray>Every citizen near you steps away and stays at least " + (int) Space.KEEP
+                    + " blocks off for " + roomMinutes() + " minutes.\n<gray>(They already keep clear while you're building.)", this::giveRoom));
+        }
         b.add(Dialogs.close("Bye"));
         Dialogs.show(plugin, p, title, lines, b, b.size(), null);
     }

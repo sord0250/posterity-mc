@@ -90,6 +90,10 @@ itself. Everyone works at the speed of a survival player with the same tool.
 - **Miner prices by ore** (`npcba.miner-ores`): ores worth more buy fewer per coin: iron and gold 32,
   emerald 16 (every other ore at the miner's 64). A contract counts in the miner's ores, so an iron
   ore counts as 2 and an emerald as 4.
+- **Picking a miner's ores:** hiring a miner on the website asks which ores it should mine (coal,
+  copper, iron, gold, redstone, lapis, emerald, nether quartz, nether gold; one or more, stone and
+  deepslate kinds both), and that's its filter when it starts. In chat: `/npcba hire miner small iron
+  gold` (no ores named: every one). Change it later in its menu (Filter).
 - **Daily wage: farmers and ranchers** (`npcba.daily-wage`, 1 coin per Minecraft day on duty). Their
   output is set by how fast crops grow and animals breed, so they're paid for their time: a day counts
   only while they're on duty: not paused, knocked out or resting while nobody's online, and not stuck
@@ -97,11 +101,14 @@ itself. Everyone works at the speed of a survival player with the same tool.
   backpack full with nowhere to deliver). Waiting for crops to grow counts. Hire them by the
   day (Small 3 / Medium 7 / Large 14 days, or an exact number); one contract holds at most
   `npcba.daily-max-days` (14), top-ups included, and then you hire again (behind anyone already queueing).
-  Their work area can't be bigger than the one they start with (`jobs.<job>.area-radius`). Farmer and
+  Their work area has a cap, `npcba.wage-max-area` blocks a side: 48 x 48 for a farmer, 17 x 17 (the
+  area it starts with) for a rancher, never more than the job's `max-area-size`. Farmer and
   rancher contracts from before the wage stay billed by the crop or animal until they end.
-- **Enchantment orders:** `/npcba enchant <trader> <enchantment> [level]` has a trader worker watch
-  its librarians for that book (it rerolls unlocked ones), and buy it with its emeralds when one
-  turns up. 1 coin, 3 for the top level, 5 for prized ones (mending, frost walker...), charged only
+- **Enchantment orders:** `/npcba enchant <trader> <enchantment> [level] [stall]` (or the trader's card on
+  the website, which lists its stalls) has a trader worker reroll the librarian in **the stall you
+  pick** for that book, and buy it with its emeralds when it turns up. Only that villager is rerolled.
+  The stall must be a librarian's (lectern) with no order yet, and its villager (if it has one) must
+  never have been traded with; with more than one stall you have to name it. 1 coin, 3 for the top level, 5 for prized ones (mending, frost walker...), charged only
   when it's found. Curses can't be ordered.
 - **Rules for workers:** they never mine diamond ore, ancient debris or diamond/netherite blocks, never
   pick up coins or bank materials, and never work (or run courier routes to chests) within 150 blocks
@@ -127,6 +134,11 @@ itself. Everyone works at the speed of a survival player with the same tool.
   villager).
 - **Kingdom settlers:** founding your first kingdom brings `villager-hiring.kingdom-settlers` (2)
   citizens to its Core, without a bed yet.
+- **Out of your way:** citizens keep clear of anyone building (a block placed or broken in the last 45
+  seconds, `citizens.keep-clear-of-builders`): one within 6 blocks walks off to about 10 blocks away,
+  and they don't come over to chat. **Give me some room** in the talk window (or `/emp room`) has every
+  citizen within 48 blocks do the same for `citizens.room-minutes` (10) minutes; **Come round again**
+  (or `/emp room off`) calls it off. A citizen that comes over to chat lets you go if you walk off.
 - **Cheap on the server:** citizens never keep chunks loaded and only think while a player is within
   `citizens.think-radius` (64) blocks.
 - **The old employees:** on the first start with the NPCBA, every existing employee became a citizen
@@ -176,7 +188,14 @@ surveyed continuously in the background ("Surveying the area for ores (12 chunks
 **Roaming** (the map button in its menu, or `/emp roam <name> on`): once its area is mined out, the
 miner moves on to the next area-sized patch of ground, spiralling out from where it started, up to
 `roam-distance` (256) blocks, only into land that's already been generated. You're told each time it
-moves; `/emp roam <name> back` (or right-click the button) calls it back to its first area.
+moves; `/emp roam <name> back` (or right-click the button) calls it back to its first area. Ores it
+couldn't reach don't hold it back: once those are all it has left, it moves on.
+
+**"No way to the … it found"** over its head means every ore it has found is one it can't get to right
+now: behind water or lava, behind blocks it won't dig (anything built, or not natural stone and dirt),
+or past the edge of its area (it never tunnels outside it). It tries each one 3 times, a minute apart,
+then skips it. Nothing is charged while it waits. To help it: give it some cobblestone if it says it
+has none to climb with, widen or deepen its area, or turn roaming on.
 
 ### Quarry miner
 Digs out its whole area layer by layer from the top, leaving one block per layer as a spiral
@@ -1008,8 +1027,8 @@ planner. For BlueMap's web map next to it, set up nginx (`deploy/map-nginx.conf`
 |---|---|
 | `/emp` | The employees menu |
 | `/npcba` · `/npcba deposit \| mailbox \| roster \| contracts` | The NPCBA: coins, deposits, mailbox, the guild, your contracts |
-| `/npcba hire <job> <small\|medium\|large\|coins>` · `start [worker]` · `topup <worker> <coins>` · `cancel <worker>` | Hire and run contracts |
-| `/npcba enchant <trader> <enchantment> [level]` | Enchantment orders |
+| `/npcba hire <job> <small\|medium\|large\|coins> [miner: ores...]` · `start [worker]` · `topup <worker> <coins>` · `cancel <worker>` | Hire and run contracts |
+| `/npcba enchant <trader> <enchantment> [level] [stall]` | Enchantment orders (only that stall's librarian is rerolled) |
 | `/npcba admin give\|take <player> <n> \| info` | Admin: coins, the bank's books |
 | `/emp hire <job> [name]` | Admin: create an NPC where you stand (free) |
 | `/emp list` · `/emp jobs` · `/emp info <name>` | Who works for you, what jobs exist, one employee's details |
@@ -1067,6 +1086,8 @@ existing file automatically on startup. The main knobs:
 | `npcba.daily-wage.farmer`, `rancher`, `npcba.daily-max-days` | 3, 3, 14 | Daily wages: coins per Minecraft day, most days per contract |
 | `npcba.offer-resource-pack` | true | Offer the coin's gold tint on join |
 | `citizens.max-per-kingdom`, `invite-bread`, `bed-radius`, `think-radius` | 10, 16, 128, 64 | See [Citizens](#citizens) |
+| `citizens.keep-clear-of-builders`, `room-minutes` | true, 10 | Citizens keep out of builders' way; how long "Give me some room" lasts |
+| `npcba.wage-max-area.farmer`, `rancher` | 48, 17 | Biggest work area (a side) for a farmer or rancher on a daily wage |
 | `villager-hiring.natural-only`, `release-on-fire`, `kingdom-settlers` | true, true, 2 | Which villagers can be invited; settlers |
 | `villager-hiring.replenish.enabled`, `delay-minutes`, `radius`, `max-villagers-nearby` | true, 20, 48, 30 | Baby villagers replacing invited ones |
 | `keep-work-sites-loaded` | true | Chunk tickets on work areas |

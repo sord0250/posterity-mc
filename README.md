@@ -94,10 +94,10 @@ Main commands:
 |---|---|
 | `/npcba` (`/bank`, `/coins`) | Your coins, contracts and mailbox, and a link to the NPCBA website. |
 | `/npcba deposit` / `mailbox` | The deposit window / your mailbox. |
-| `/npcba hire <job> <small\|medium\|large\|coins>` | Hires a worker (or queues for one). |
+| `/npcba hire <job> <small\|medium\|large\|coins> [miner: ores...]` | Hires a worker (or queues for one). A miner can be told which ores to mine. |
 | `/npcba start [worker]` | Tells a worker assigned to you to start where you stand. |
 | `/npcba contracts` / `topup` / `cancel <worker>` | Manage your contracts. |
-| `/npcba enchant <trader> <enchantment> [level]` | Asks a trader worker to find a librarian selling it. |
+| `/npcba enchant <trader> <enchantment> [level] [stall]` | Asks a trader worker to reroll the librarian in that stall (only that one) until it sells it. |
 | `/npcba admin give\|take\|info` | Admin: coins and the bank's books (minted vs spent). |
 | `/employees list` / `info <name>` | Your workers and citizens. |
 | `/employees area`, `storage`, `supply`, `filter`, `build`, `route` | Point a worker at its job. |

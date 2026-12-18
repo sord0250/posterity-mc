@@ -47,11 +47,16 @@ npcba:
     emerald: 16
   # Farmers and ranchers are paid a daily wage: coins for every Minecraft day
   # (20 minutes) they're on duty. Resting while nobody's online, paused or
-  # knocked out doesn't count. Their work area can't be bigger than the one
-  # they get when hired, so a wage doesn't buy a huge field.
+  # knocked out doesn't count.
   daily-wage:
     farmer: 1
     rancher: 1
+  # The biggest work area (blocks a side) a farmer or rancher on a daily wage
+  # may have. A farmer gets a real field (48x48); a rancher the area it gets
+  # when hired (17x17). Never more than the job's own max-area-size.
+  wage-max-area:
+    farmer: 48
+    rancher: 17
   # The most days one wage contract can hold, top-ups included. When it runs
   # out the owner hires again (behind anyone already queueing for that job).
   daily-max-days: 14
@@ -64,6 +69,12 @@ citizens:
   max-per-kingdom: 10
   # Bread an invitation costs.
   invite-bread: 16
+  # Citizens keep out of the way of anyone building (placed or broke a block
+  # in the last 45 seconds): they step about 10 blocks off and don't come over
+  # to chat. false: only when asked (the talk window's "Give me some room").
+  keep-clear-of-builders: true
+  # How long "Give me some room" (or /employees room) keeps them away.
+  room-minutes: 10
   # A new citizen needs a free bed with a roof over it this close to the Core.
   bed-radius: 128
   # Citizens only move and think while a player is this close (saves the server).

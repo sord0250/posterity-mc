@@ -83,16 +83,22 @@ public final class NpcbaCommand implements TabExecutor {
             }
             case "enchant", "order" -> {
                 if (a.length < 3) {
-                    Msg.error(p, "/npcba enchant <trader> <enchantment> [level]   e.g. /npcba enchant Fern mending");
+                    Msg.error(p, "/npcba enchant <trader> <enchantment> [level] [stall]   e.g. /npcba enchant Fern mending 1 2");
                     return true;
                 }
                 Guild.Contract c = g.find(p.getUniqueId(), a[1]);
                 int level = a.length > 3 ? parse(a[3]) : 1;
-                String why = g.order(p, c, a[2], level);
+                int stall = a.length > 4 ? parse(a[4]) : 0;
+                if (a.length > 4 && stall < 1) {
+                    Msg.error(p, "The stall is a number: /npcba enchant <trader> <enchantment> <level> <stall>");
+                    return true;
+                }
+                String why = g.order(p, c, a[2], level, stall);
                 if (why != null) Msg.error(p, why);
                 else {
                     Enchantment en = Guild.enchantment(a[2]);
                     Msg.send(p, "<green>Ordered " + a[2] + " " + level + " (" + Coins.text(Guild.tier(en, level)) + " when it's bought)."
+                            + " Only the villager in that stall gets rerolled."
                             + "</green> <gray>Put the emeralds and a book in the trader's backpack.");
                 }
             }
@@ -103,7 +109,7 @@ public final class NpcbaCommand implements TabExecutor {
 
     private void help(Player p) {
         Msg.send(p, "<gold>NPCBA</gold> <gray>· /npcba (website) · deposit · mailbox · start [worker] · cancel <worker> · contracts"
-                + " · hire <job> <small|medium|large|coins> · topup <worker> <coins> · enchant <trader> <enchantment> [level] · roster");
+                + " · hire <job> <small|medium|large|coins> [miner: ores...] · topup <worker> <coins> · enchant <trader> <enchantment> [level] [stall] · roster");
     }
 
     private void overview(Player p) {
@@ -153,8 +159,18 @@ public final class NpcbaCommand implements TabExecutor {
             return;
         }
         double units = coins * g.unitsPerCoin(job);
-        String why = g.hire(p, job, units, SIZES.containsKey(size) ? Msg.titleCase(size) : "Exact amount");
+        List<String> ores = List.of();
+        if (job == JobType.MINER) {   // /npcba hire miner small iron gold: the ores it looks for (none named: every ore)
+            ores = Guild.parseOres(java.util.Arrays.asList(a).subList(3, a.length));
+            if (ores == null) {
+                Msg.error(p, "/npcba hire miner <small|medium|large|coins> [ores...]: ores are " + String.join(", ", Guild.ORE_KINDS)
+                        + " (none named: every one).");
+                return;
+            }
+        }
+        String why = g.hire(p, job, units, SIZES.containsKey(size) ? Msg.titleCase(size) : "Exact amount", ores);
         if (why != null) Msg.error(p, why);
+        else if (job == JobType.MINER) Msg.send(p, "<gray>They'll look for <white>" + Guild.oresText(ores) + "</white>.");
     }
 
     private void roster(CommandSender s) {
@@ -248,6 +264,8 @@ public final class NpcbaCommand implements TabExecutor {
                 case "enchant" -> out.addAll(List.of("mending", "silk_touch", "fortune", "looting", "unbreaking", "efficiency", "protection", "sharpness"));
                 default -> { }
             }
+        } else if (a[0].equalsIgnoreCase("hire") && JobType.parse(a[1]) == JobType.MINER) {
+            out.addAll(Guild.ORE_KINDS);
         }
         String last = a.length == 0 ? "" : a[a.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(last));

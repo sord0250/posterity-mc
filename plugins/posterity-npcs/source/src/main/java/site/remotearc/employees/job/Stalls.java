@@ -72,7 +72,7 @@ public final class Stalls {
     }
 
     /** The profession the stall's workstation gives, or null (none, or it's gone). */
-    static Villager.Profession profession(World w, Employee.Stall st) {
+    public static Villager.Profession profession(World w, Employee.Stall st) {
         if (st.workstation != null) {
             Villager.Profession p = WORKSTATIONS.get(st.workstation.block(w).getType());
             if (p != null) return p;
@@ -97,13 +97,26 @@ public final class Stalls {
         return inStall(w, st);
     }
 
-    /** The villager standing in the stall, or null. */
+    /**
+     * The villager standing in the stall, or null. Only one whose feet are in
+     * the stall's own block counts (the nearest, if two are squeezed in): the
+     * search box also touches villagers in the stalls next door, and picking
+     * one of those would reroll (or count as filled) the wrong stall.
+     */
     static Villager inStall(World w, Employee.Stall st) {
         Location at = standAt(w, st);
+        Villager best = null;
+        double bestD = 0.75 * 0.75;
         for (Entity en : w.getNearbyEntities(at, 0.8, 1.2, 0.8, en -> en instanceof Villager)) {
-            if (Math.abs(en.getLocation().getY() - at.getY()) < 1.2) return (Villager) en;
+            Location l = en.getLocation();
+            if (Math.abs(l.getY() - at.getY()) >= 1.2) continue;
+            double dx = l.getX() - at.getX(), dz = l.getZ() - at.getZ(), d = dx * dx + dz * dz;
+            if (d < bestD) {
+                bestD = d;
+                best = (Villager) en;
+            }
         }
-        return null;
+        return best;
     }
 
     /** Whether one of the villager's offers sells what's wanted ("mending", "protection 4", "emerald"...). */

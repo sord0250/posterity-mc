@@ -391,6 +391,16 @@ public final class Worker {
         unreachable.clear();
     }
 
+    /**
+     * Someone nearby asked citizens for room: drops what it's doing, so its
+     * next pick takes it away from them. Not when asleep. True if it moved off.
+     */
+    public boolean makeRoom() {
+        if (task instanceof Distractions.Sleep) return false;
+        interrupt();
+        return true;
+    }
+
     /** Abandons the current task, e.g. after the work area or storage changes. */
     public void interrupt() {
         if (task != null) {
