@@ -130,6 +130,8 @@ final class MinerJob implements Job {
             }
             WorkArea next = WorkArea.of(base.world(), base.minX() + dx, base.minY(), base.minZ() + dz, base.maxX() + dx, base.maxY(), base.maxZ() + dz);
             if (!generated(world, next)) continue;
+            // An NPCBA miner doesn't wander toward another kingdom's Core (it couldn't mine there anyway).
+            if (w.nearForeignCore((next.minX() + next.maxX()) / 2, (next.minZ() + next.maxZ()) / 2)) continue;
             w.plugin().manager().events().add(w.e.owner, w.e.name, "Mined out its area; moving on to " + next.describe(), false);
             w.plugin().manager().setArea(w.e, next);   // resets the survey and brings its home along
             idle = "Moving on to new ground";

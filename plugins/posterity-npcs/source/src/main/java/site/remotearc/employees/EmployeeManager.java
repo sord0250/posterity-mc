@@ -584,7 +584,10 @@ public final class EmployeeManager {
         e.area = job == JobType.CITIZEN ? null : defaultArea(job, at);
         e.storage = job == JobType.COURIER || job == JobType.CITIZEN ? StorageTarget.NONE : defaultStorage(owner, job);   // a courier only carries
         switch (job) {
-            case MINER -> e.filter.addAll(plugin.settings().minerTargets);
+            case MINER -> {
+                e.filter.addAll(plugin.settings().minerTargets);
+                e.roam = plugin.settings().minerRoamDefault;   // moves on by itself once its area is mined out
+            }
             case SMELTER -> e.filter.addAll(plugin.settings().smelterInputs);
             default -> { }
         }

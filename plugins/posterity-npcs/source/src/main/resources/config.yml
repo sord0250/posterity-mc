@@ -201,6 +201,9 @@ jobs:
     # next patch of ground when it's mined out, spiralling out from where they
     # started, up to this many blocks away. Only already-generated land.
     roam-distance: 256
+    # New miners start with roaming on (turn it off in their menu, or
+    # /employees roam <name> off). false: they stay in their first area.
+    roam-by-default: true
   # Digs out its whole area, layer by layer from the top, leaving a spiral
   # staircase along the wall. A quarry's filter lists items it throws away.
   quarry:

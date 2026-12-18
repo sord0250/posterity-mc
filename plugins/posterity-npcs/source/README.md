@@ -185,11 +185,12 @@ and bridges gaps with stone it keeps (up to 64), mines the whole vein, and plans
 stretches. `x-ray: true` also finds buried ores. Ores next to lava are left alone. The area is
 surveyed continuously in the background ("Surveying the area for ores (12 chunks to go)").
 
-**Roaming** (the map button in its menu, or `/emp roam <name> on`): once its area is mined out, the
-miner moves on to the next area-sized patch of ground, spiralling out from where it started, up to
+**Roaming** (on for every new miner, `jobs.miner.roam-by-default`; the button in its menu, or
+`/emp roam <name> on|off`): once its area is mined out, the miner moves on to the next area-sized patch of ground, spiralling out from where it started, up to
 `roam-distance` (256) blocks, only into land that's already been generated. You're told each time it
 moves; `/emp roam <name> back` (or right-click the button) calls it back to its first area. Ores it
-couldn't reach don't hold it back: once those are all it has left, it moves on.
+couldn't reach don't hold it back: once those are all it has left, it moves on. An NPCBA miner skips
+patches near another kingdom's Core.
 
 **"No way to the … it found"** over its head means every ore it has found is one it can't get to right
 now: behind water or lava, behind blocks it won't dig (anything built, or not natural stone and dirt),
@@ -1099,6 +1100,7 @@ existing file automatically on startup. The main knobs:
 | `jobs.<job>.area-radius`, `area-below`, `area-above`, `max-area-size`, `max-area-height` | | Hiring area and limits |
 | `jobs.lumberjack.auto-plant`, `spacing`, `row-spacing`, `reserve` | true, 3, 5, 64 | |
 | `jobs.miner.targets`, `x-ray`, `keep-tunnel-blocks` | ores, false, false | |
+| `jobs.miner.roam-by-default`, `roam-distance` | true, 256 | New miners move on when their area is mined out, up to this far |
 | `jobs.quarry.filler` | stone types | Plug and stair blocks |
 | `jobs.builder.max-volume`, `preview-blocks`, `preview-seconds` | 2,000,000, 30,000, 60 | |
 | `jobs.smelter.smelts`, `fuels` | raw ores and food, coal... | |

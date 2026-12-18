@@ -220,7 +220,8 @@ cancel a contract to free a slot for the next job.
 - **See:** "Surveying the area for ores…", then it walks or tunnels to ores and mines whole veins. It
   pillars and bridges with stone and leaves ores touching lava alone.
 - [ ] Ores mined and delivered  - [ ] `/emp filter <name> add diamond_ore` changes what it looks for
-- [ ] `/emp roam <name> on`: once its area is mined out, it moves on (`/emp roam <name> back` calls it back).
+- [ ] Roaming is **on** for a new miner (its menu shows *Roaming: on*): once its area is mined out, it
+      moves on (`/emp roam <name> back` calls it back, `/emp roam <name> off` keeps it in place).
       It also moves on when the only ores left are ones it couldn't reach (it used to stay put for good).
 - [ ] **Can't reach an ore:** put an ore it can see behind water or obsidian. Over its head it says
       *No way to the iron ore it found (water, lava, blocks it won't dig, or past its area's edge); tries
