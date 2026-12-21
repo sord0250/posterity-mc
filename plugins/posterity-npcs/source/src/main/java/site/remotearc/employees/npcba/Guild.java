@@ -232,7 +232,60 @@ public final class Guild {
      * are counted at the miner's price, whatever the mix.
      */
     public double oreWeight(org.bukkit.Material ore) {
-        return pieceRate(JobType.MINER) / orePerCoin(oreKind(ore));
+        return oreWeight(oreKind(ore));
+    }
+
+    /** How many of the miner's ores one ore of this kind counts as (iron: 2 when iron is 32 a coin against the miner's 64). */
+    public double oreWeight(String kind) {
+        return pieceRate(JobType.MINER) / orePerCoin(kind);
+    }
+
+    /** What every one of these kinds counts as, if they all count the same (iron and gold: 2); 0 if they differ or none is named. */
+    public double oreWeight(Collection<String> kinds) {
+        double w = 0;
+        for (String k : kinds) {
+            double x = oreWeight(k);
+            if (w == 0) w = x;
+            else if (Math.abs(w - x) > 1e-9) return 0;
+        }
+        return w;
+    }
+
+    /**
+     * What a contract's counts are divided by to show them in ore blocks: a
+     * miner hired for iron alone counts 2 for each block, so its 64 is shown
+     * as 32 iron ore. 1 for other jobs, and for a mix of ores that count differently.
+     */
+    public double shownScale(Contract c) {
+        if (c.job != JobType.MINER || c.wage) return 1;
+        double w = oreWeight(c.ores);
+        return w > 0 ? w : 1;
+    }
+
+    /** A count of this contract's work as the player sees it (see {@link #shownScale}). */
+    public double shown(Contract c, double v) {
+        return v / shownScale(c);
+    }
+
+    /** What this contract is shown in: "iron ore mined", or for a mix "ores mined (iron and gold count as 2)". */
+    public String unitShown(Contract c) {
+        if (c.job != JobType.MINER || c.wage) return unit(c);
+        if (!c.ores.isEmpty() && oreWeight(c.ores) > 0) return oresText(c.ores) + " ore mined";
+        String note = weightNote(c.ores);
+        return unit(c) + (note.isEmpty() ? "" : " (" + note + ")");
+    }
+
+    /** "iron and gold count as 2, emerald as 4" for the kinds (every one for none) that don't count as 1; "" if they all do. */
+    public String weightNote(Collection<String> kinds) {
+        Map<Double, List<String>> byWeight = new LinkedHashMap<>();
+        for (String k : ORE_KINDS) {
+            if (!kinds.isEmpty() && !kinds.contains(k)) continue;
+            double w = oreWeight(k);
+            if (Math.abs(w - 1) > 1e-9) byWeight.computeIfAbsent(w, x -> new ArrayList<>()).add(k.replace('_', ' '));
+        }
+        List<String> parts = new ArrayList<>();
+        byWeight.forEach((w, ks) -> parts.add(String.join(" and ", ks) + (!parts.isEmpty() ? " as " : ks.size() == 1 ? " counts as " : " count as ") + fmt(w)));
+        return String.join(", ", parts);
     }
 
     /** The ore kinds a miner can be hired for, in this order: every ore but diamonds and debris (those stay for players). */
@@ -674,7 +727,7 @@ public final class Guild {
                     + " is busy: you're number <white>" + queuePosition(c) + "</white> in the queue. You'll hear when one is free;"
                     + " leaving the queue gives the coins back.");
         }
-        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + fmt(c.units) + " " + unit(c)
+        plugin.getLogger().info(p.getName() + " paid " + coins + " coins for a " + job.key() + " contract (" + label + ", " + fmt(shown(c, c.units)) + " " + unitShown(c)
                 + (job == JobType.MINER ? ", " + oresText(c.ores) : "") + ").");
         return null;
     }
@@ -717,8 +770,8 @@ public final class Guild {
         mgr.save();
         dirty = true;
         Msg.send(p, "<gold>" + e.name + " the " + c.job.display().toLowerCase(Locale.ROOT) + " is here.</gold> <gray>They work the area round this spot."
-                + " Right-click them to change their work area or where they deliver. The contract ends after <white>" + fmt(c.units) + " "
-                + unit(c) + "</white>; unused coins come back."
+                + " Right-click them to change their work area or where they deliver. The contract ends after <white>" + fmt(shown(c, c.units)) + " "
+                + unitShown(c) + "</white>; unused coins come back."
                 + (c.job == JobType.MINER ? " They look for <white>" + oresText(c.ores) + "</white> (change it in their menu: Filter)." : ""));
         return null;
     }
@@ -769,7 +822,7 @@ public final class Guild {
         int refund = (int) Math.round(c.paid - c.charged(this));
         if (refund > 0) npcba.bank().mint(c.owner, refund, "refund: " + (c.worker == null ? c.job.display() : c.worker) + "'s contract " + why, false);
         String who = c.worker == null ? "Your " + c.job.display().toLowerCase(Locale.ROOT) + " contract" : c.worker + "'s contract";
-        npcba.bank().notice(c.owner, "<gold>" + who + " ended (" + why + ").</gold> <gray>" + fmt(c.done) + " " + unit(c)
+        npcba.bank().notice(c.owner, "<gold>" + who + " ended (" + why + ").</gold> <gray>" + fmt(shown(c, c.done)) + " " + unitShown(c)
                 + (refund > 0 ? "; " + Coins.text(refund) + " came back to you." : ".")
                 + (c.wage && why.equals("the work is done") ? " Want them back? <white><click:run_command:/npcba hire " + c.job.key()
                 + " small>[Hire a " + c.job.display().toLowerCase(Locale.ROOT) + " again]</click></white>" : ""));
@@ -778,7 +831,7 @@ public final class Guild {
         if (m != null && c.id.equals(m.contract)) {
             m.contract = null;
             if (e != null) npcba.gossip(plugin.kingdomBridge().kingdomOf(c.owner), m.name + " finished up for " + ownerName(c.owner) + ": "
-                    + fmt(c.done) + " " + unit(c) + ".");
+                    + fmt(shown(c, c.done)) + " " + unitShown(c) + ".");
             retrainIfSpare(m, targets());
             assignNext(m);
         }
@@ -1011,7 +1064,7 @@ public final class Guild {
             case QUEUED -> who + ": queued, number " + queuePosition(c) + " (" + Coins.text(c.paid) + " held)"
                     + (c.job == JobType.MINER && !c.ores.isEmpty() ? ", for " + oresText(c.ores) : "");
             case READY -> who + ": waiting for you to start them (/npcba start " + c.worker + ")";
-            case ACTIVE -> who + ": " + fmt(Math.min(c.done, c.units)) + " of " + fmt(c.units) + " " + unit(c) + ", "
+            case ACTIVE -> who + ": " + fmt(shown(c, Math.min(c.done, c.units))) + " of " + fmt(shown(c, c.units)) + " " + unitShown(c) + ", "
                     + fmt(c.charged(this)) + " of " + c.paid + " coins used";
         };
     }
