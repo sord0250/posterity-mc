@@ -106,13 +106,13 @@ public final class NpcbaWeb {
         o.addProperty("id", c.id);
         o.addProperty("job", c.job.key());
         o.addProperty("jobName", c.job.display());
-        o.addProperty("unit", Guild.unit(c));
-        o.addProperty("unitsPerCoin", g.rate(c));
+        o.addProperty("unit", g.unitShown(c));
+        o.addProperty("unitsPerCoin", g.shown(c, g.rate(c)));
         o.addProperty("state", c.state.name().toLowerCase(Locale.ROOT));
         if (c.worker != null) o.addProperty("worker", c.worker);
         o.addProperty("paid", c.paid);
-        o.addProperty("units", c.units);
-        o.addProperty("done", Math.min(c.done, c.units));
+        o.addProperty("units", g.shown(c, c.units));
+        o.addProperty("done", g.shown(c, Math.min(c.done, c.units)));
         o.addProperty("charged", Math.round(c.charged(g) * 10) / 10.0);
         o.addProperty("label", c.label);
         o.addProperty("queuePosition", g.queuePosition(c));
@@ -281,6 +281,8 @@ public final class NpcbaWeb {
             ores = Guild.parseOres(typed);
             if (ores == null) throw new Refused("A miner looks for: " + String.join(", ", Guild.ORE_KINDS) + ".");
         }
+        // A miner's exact amount is typed in the picked ores' own blocks when they all count the same (32 iron is 64 of the miner's ores).
+        if (job == JobType.MINER && body.has("units") && g.oreWeight(ores) > 0) units *= g.oreWeight(ores);
         String why = g.hire(p, job, units, label, ores);
         if (why != null) throw new Refused(why);
         return me(me);
