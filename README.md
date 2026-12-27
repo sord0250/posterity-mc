@@ -15,7 +15,7 @@ matters if you turn on the optional merchant market.
 error from our code (GitHub runs it on every push too).
 
 **Setting up a server:** see [`server/README.md`](server/README.md). One script installs everything
-on a fresh Ubuntu VM (Paper, both plugins, WorldEdit, Simple Voice Chat, Chunky, BetterMending, SmartShulkers, ShulkerPlus, a systemd service
+on a fresh Ubuntu VM (Paper, both plugins, WorldEdit, Simple Voice Chat, Chunky, BetterMending, a systemd service
 and nightly backups), and the same script can build a creative test server for your own computer.
 
 ## Posterity Kingdoms
@@ -103,6 +103,9 @@ Main commands:
 | `/employees area`, `storage`, `supply`, `filter`, `build`, `route` | Point a worker at its job. |
 
 Ops (`employees.admin`) can still create NPCs out of thin air with `/employees hire <job>`.
+
+**Shulker boxes:** right-click a shulker box in your inventory to open it without placing it (left-click
+still picks it up). `shulker-boxes.open-from-inventory: false` in the config turns it off.
 
 A few related commands round things out: `/sort` (tidy nearby or virtual chests by category),
 `/map` (sign in to the 3D build planner in your browser, plus a BlueMap web map if BlueMap is

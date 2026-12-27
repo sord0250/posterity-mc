@@ -332,23 +332,22 @@ One job with two modes: **follows you** (bodyguard) or **stays at its post** (gu
 
 ---
 
-## 8c. Shulker boxes (ShulkerPlus and SmartShulkers)
+## 8c. Shulker boxes
 
-- [ ] **Open from your hand:** hold a shulker box with things in it, sneak and right-click the air. It opens
-      without placing it. Move things in and out, close it, place it: what you changed is in it.
-- [ ] **Smart Shulker:** put a shulker box and a **book** in a crafting grid: you get a *SmartShulker*.
-      With cobblestone on your cursor, left-click the Smart Shulker in your inventory: its lore lists
-      Cobblestone. Drop some cobblestone and walk over it: it goes into the box ("Picked up ..." over the hotbar).
-- [ ] **Garbage Shulker:** shulker box + **lava bucket**. Left-click it with dirt on the cursor, then walk over
-      dirt: the dirt disappears.
-- [ ] **No Sell Shulker:** shulker box + emerald makes nothing (it needs an economy plugin we don't have).
-- [ ] **Nothing lost while it's open:** open the Smart Shulker from your hand (sneak + right-click the air)
-      and walk over cobblestone: you **don't** pick it up and it says "Close your Smart Shulker to pick items up".
-      Close it and walk over again: now it goes into the box.
-- [ ] **No clash with BetterMending:** Smart Shulker in your off hand, damaged Mending pickaxe in your main
-      hand, sneak and right-click the air: the pickaxe repairs and the Smart Shulker's filter doesn't change.
-- [ ] Messages from ShulkerPlus are in English (e.g. try opening a stack of 2 shulker boxes on Purpur; on
-      Paper, open one while another is already open).
+Do this in **survival** (`/gamemode survival`): in creative, the game handles clicks in your inventory
+by itself and never tells the server.
+
+- [ ] **Open it:** press E and right-click a shulker box. It opens with its own name on top. Move things in and
+      out, close it, place it: what you changed is in it. Works from the hotbar and the off hand too.
+- [ ] **From a chest:** with a chest open, right-click a shulker box in *your* part of the window: the chest
+      closes and the box opens.
+- [ ] **Still an ordinary item:** left-click picks it up, and right-click with something on the cursor doesn't open it.
+- [ ] **It stays put while open:** you can't pick the open box up, or swap it with a number key or F.
+      Another shulker box won't go in it.
+- [ ] **Nothing lost or doubled:** with a box open, take things out and put things in, then disconnect
+      without closing it. Join again: everything is there once.
+- [ ] A box made with the old mods (Smart or Garbage Shulker) opens the same way with its items in it. It's an
+      ordinary box now; its old name and "Accepts" text stay on it.
 
 ---
 

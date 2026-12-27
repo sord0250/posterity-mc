@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Assembles a ready-to-run Posterity server folder: Paper, our two plugins
-# (built from this repo), WorldEdit, Simple Voice Chat, Chunky, BetterMending,
-# SmartShulkers and ShulkerPlus, with
-# Posterity's settings.
+# (built from this repo), WorldEdit, Simple Voice Chat, Chunky and
+# BetterMending, with Posterity's settings.
 #
 #   server/build-server.sh --mode production --dir /opt/minecraft/server --address mc.example.com
 #   server/build-server.sh --mode test --dir ~/posterity-test
@@ -98,8 +97,8 @@ replace_plugin worldedit- "$WORLDEDIT_URL" "$WORLDEDIT_SHA512" "$(basename "$WOR
 replace_plugin voicechat- "$VOICECHAT_URL" "$VOICECHAT_SHA512" "$(basename "$VOICECHAT_URL")"
 replace_plugin Chunky- "$CHUNKY_URL" "$CHUNKY_SHA512" "$(basename "$CHUNKY_URL")"
 replace_plugin BetterMending- "$BETTERMENDING_URL" "$BETTERMENDING_SHA512" "$(basename "$BETTERMENDING_URL")"
-replace_plugin SmartShulkers- "$SMARTSHULKERS_URL" "$SMARTSHULKERS_SHA512" "$(basename "$SMARTSHULKERS_URL")"
-replace_plugin ShulkerPlus- "$SHULKERPLUS_URL" "$SHULKERPLUS_SHA512" "$(basename "$SHULKERPLUS_URL" | sed "s/%2B/+/g")"
+# Shulker boxes open from the inventory with Posterity NPCs now: servers set up before that still have these two.
+rm -f "$DIR"/plugins/SmartShulkers-*.jar "$DIR"/plugins/ShulkerPlus-*.jar
 
 # ── 3. settings (only written the first time) ────────────────────────────────
 if [ ! -f "$DIR/server.properties" ]; then
@@ -143,8 +142,6 @@ if [ ! -f "$NPC_CFG" ]; then
   fi
   rm -f "$NPC_CFG.bak"
 fi
-
-"$HERE/plugin-configs.sh" "$DIR/plugins"
 
 # ── 4. start scripts ─────────────────────────────────────────────────────────
 # Paper's recommended flags for 26.3 (https://fill.papermc.io/v3/projects/paper/versions/26.3)

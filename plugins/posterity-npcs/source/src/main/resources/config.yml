@@ -468,6 +468,10 @@ virtual-chests:
 names: [Ada, Arlo, Bea, Bram, Cleo, Dex, Edie, Fern, Gus, Hazel, Ivo, Juno, Kit, Lou, Mabel,
         Ned, Opal, Pip, Quill, Rosa, Sid, Tess, Ugo, Vera, Wren, Xavi, Yara, Zed]
 
+# Right-click a shulker box in your inventory to open it, like a bundle.
+shulker-boxes:
+  open-from-inventory: true
+
 # This plugin's own small web server. It serves:
 #   - the upload page, where players drop schematic files from their computer
 #     for their builders (/employees blueprints upload, /employees homes upload);

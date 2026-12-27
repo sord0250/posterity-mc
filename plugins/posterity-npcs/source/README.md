@@ -1119,6 +1119,7 @@ existing file automatically on startup. The main knobs:
 | `virtual-chests.delivery-interval-seconds`, `overflow-chests`, `group-size`, `groups` | 30, 10, 50, 100-600 | Moving a group (or Sort into groups) repoints storage, overflow, supplies, courier routes and /sort's virtual chests |
 | `blueprints.downloads-enabled`, `max-download-mb` | true, 50 | The size limit covers uploads too |
 | `blueprints.upload-url` | `""` | Empty: the plugin's own upload page (needs `web.enabled`); a URL: an outside page reading `plugins/ArcEmployees/uploads` |
+| `shulker-boxes.open-from-inventory` | true | Right-click a shulker box in your inventory to open it |
 | `web.enabled`, `public-url`, `bind`, `port` | true, `http://localhost:8101/`, 0.0.0.0, 8101 | The upload page and planner; set `public-url` to the address players' browsers use |
 
 Data files next to it: `employees.yml` (employees, written atomically), `boards.yml`, `links.yml`,

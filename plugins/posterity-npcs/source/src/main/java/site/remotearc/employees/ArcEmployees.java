@@ -47,6 +47,7 @@ public final class ArcEmployees extends JavaPlugin {
     private VillagerHiring villagerHiring;
     private Greeter greeter;
     private site.remotearc.employees.npcba.Npcba npcba;
+    private final ShulkerBoxes shulkerBoxes = new ShulkerBoxes(this);
     private site.remotearc.employees.citizen.Citizens citizens;
 
     @Override
@@ -119,7 +120,7 @@ public final class ArcEmployees extends JavaPlugin {
         studio.load();
         getServer().getPluginManager().registerEvents(studio, this);
         getServer().getPluginManager().registerEvents(new EmployeeListener(this), this);
-        getServer().getPluginManager().registerEvents(new ShulkerGuard(), this);
+        getServer().getPluginManager().registerEvents(shulkerBoxes, this);
         villagerHiring = new VillagerHiring(this);
         villagerHiring.start();
         getServer().getPluginManager().registerEvents(villagerHiring, this);
@@ -196,6 +197,7 @@ public final class ArcEmployees extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        shulkerBoxes.stop();
         site.remotearc.employees.gui.OutOfBody.stopAll();   // everyone back in their bodies first
         site.remotearc.employees.build.PlanMode.stopAll();
         if (npcba != null) npcba.stop();
